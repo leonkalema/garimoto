@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "garimoto"
+version = "0.2.0"
+description = "Autonomous automotive pentesting agent for CAN and UDS. Bench and lab use only."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Leon Kalema" }]
+keywords = ["automotive", "security", "pentest", "uds", "can", "iso14229", "iso15765", "agent"]
+
+# Core needs nothing but the standard library. The virtual ECU, the agent loop,
+# the workers, evidence, reporting and the test suite all run with no third-party
+# packages. That keeps the tool runnable anywhere, including offline.
+dependencies = []
+
+[project.optional-dependencies]
+# Real hardware backends. Needed only when you talk to a physical bus or ECU.
+hardware = ["python-can>=4.0", "can-isotp>=2.0"]
+# Richer protocol stacks you can wire in later.
+scapy = ["scapy>=2.5"]
+# LLM providers for the live autonomous planner. Pick one.
+anthropic = ["anthropic>=0.40"]
+openai = ["openai>=1.40"]
+# Everything for development.
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+garimoto = "garimoto.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["garimoto*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

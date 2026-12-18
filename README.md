@@ -1,0 +1,196 @@
+# GariMoto
+
+Autonomous automotive pentesting agent for CAN and UDS. A planner drives real
+diagnostic tooling against an ECU, builds a findings graph with evidence, and
+writes an ISO 21434-flavoured report.
+
+Bench and lab use only, with written authorization. Vehicle to the core, and it
+runs on your terms.
+
+Apache-2.0. Python 3.9+.
+
+```
+  ____             _ __  __       _
+ / ___| __ _ _ __(_)  \/  | ___ | |_ ___
+| |  _ / _` | '__| | |\/| |/ _ \| __/ _ \
+| |_| | (_| | |  | | |  | | (_) | || (_) |
+ \____|\__,_|_|  |_|_|  |_|\___/ \__\___/
+```
+
+## What it does
+
+GariMoto runs a planner-worker loop against one ECU. The planner picks the next
+test, a worker runs it over the UDS client, and results go into two graphs: one
+for what exists on the target, one for what the run tried and proved. Every
+finding points to the exact request and response that justify it.
+
+It is built from the same idea as the ARTEX-family AI pentest agents, but it
+speaks the car's language. Those tools target web and network services. GariMoto
+targets CAN, ISO-TP and UDS.
+
+## Run it now, no hardware
+
+The core runs on the Python standard library alone and ships with a virtual ECU,
+so you can see the whole pipeline work without a car or an API key.
+
+```bash
+pip install -e .
+garimoto scan
+```
+
+That runs the agent against the built-in virtual ECU and writes a report. You
+will see it find the planted weaknesses: a guessable security-access algorithm,
+a constant seed, a secret DID readable without authentication, and more.
+
+Or run the demo script:
+
+```bash
+python examples/demo_scan.py
+```
+
+## Run against a real bench
+
+1. Install the hardware extra:
+
+   ```bash
+   pip install -e ".[hardware]"
+   ```
+
+2. Bring up your CAN interface (example for a USB-CAN adapter on Linux):
+
+   ```bash
+   sudo ip link set can0 type can bitrate 500000
+   sudo ip link set up can0
+   ```
+
+3. Copy and edit a config. Set the arbitration ids for your ECU and confirm the
+   target is isolated:
+
+   ```bash
+   cp examples/garimoto.bench.json my-ecu.json
+   # edit tx_id, rx_id, channel; keep safety.bench_confirmed true only for your own isolated ECU
+   garimoto scan my-ecu.json
+   ```
+
+For a modern gateway, set `"transport": "doip"` and `"doip_host"` instead.
+
+## Commands
+
+```
+garimoto scan [config]     run the agent, write reports (no config: virtual ECU)
+garimoto init [path]       write an example config
+garimoto workers           list registered workers
+garimoto version
+```
+
+Flags on `scan`: `--bench` confirms an isolated target, `--dry-run` blocks every
+state-changing action, `--output DIR` sets the report directory.
+
+## Workers
+
+| Worker | What it does |
+|---|---|
+| ecu_discovery | Sweep the bus for responding ECUs before testing one target |
+| obd_probe | Check which OBD-II modes answer, for first contact |
+| service_discovery | Probe which UDS services the ECU exposes |
+| session_escalation | Discover which diagnostic sessions open |
+| security_access | Probe 0x27 for weak seed/key handling (uses the key provider) |
+| auth_probe | Detect the certificate-based Authentication service (0x29) |
+| did_enumeration | Read DIDs, flag secrets readable unauthenticated |
+| writable_did_discovery | Test whether DIDs write without security |
+| memory_read | Probe ReadMemoryByAddress (0x23), flag unauthenticated reads |
+| transfer_surface | Check the flash download surface (0x34), gated behind allow_flash |
+| routine_enumeration | Find routines that run without security |
+| dtc_harvest | Read stored trouble codes |
+| can_fuzz | Send bounded malformed payloads, watch for crashes |
+
+Per-feature notes are in `docs/features/`. The watchdog, bus-wide discovery, the
+key-provider hook, JSON ECU profiles and the coverage matrix are documented
+there.
+
+## The planner
+
+Two modes, same interface.
+
+- `deterministic` (default) walks a fixed, sensible pipeline. No key, no network.
+  This is what the tests and offline runs use.
+- An LLM planner (`anthropic`, `openai`, or local `ollama`) chooses the next
+  worker from the state. Set the provider in the config and a key in the
+  environment (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). A bad model reply never
+  stalls a run: it falls back to the deterministic choice.
+
+```bash
+pip install -e ".[anthropic]"
+export ANTHROPIC_API_KEY=...
+# set "provider": "anthropic" in your config, then:
+garimoto scan my-ecu.json
+```
+
+## Safety
+
+The gate is consulted before any action with side effects.
+
+- A run refuses to start until `safety.bench_confirmed` is true.
+- Reads are always allowed. Writes, ECU resets and flash actions are each blocked
+  unless you enable that class in the config.
+- `dry_run` blocks every state-changing action.
+- Security-access probing tries only known-weak seed/key schemes. It does not
+  brute force a key space.
+
+Set these only for a target you own and have isolated. First runs go against a
+bench ECU or the virtual ECU, never a live vehicle.
+
+## Evidence and reports
+
+Every run writes to the output directory:
+
+- `report.json` machine-readable findings, assets and evidence
+- `report.html` the readable report, severity by damage and reachability
+- `replay.json` every payload sent and received, to reproduce any finding
+- `audit.json` a hash-chained log of decisions and approvals
+
+Evidence ids are the SHA-256 of their content. A finding is marked confirmed
+only when its evidence re-hashes to its stored id.
+
+## What is tested, and what needs your bench
+
+The test suite runs the whole tool end to end against the virtual ECU:
+transport, ISO-TP, UDS, the agent loop, the workers, safety, evidence and
+reports. Run it:
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+Two things the test suite cannot cover, by nature:
+
+- Real hardware. The SocketCAN and DoIP backends are written and documented but
+  not exercised here. Validate them on your bench against an ECU you own.
+- A live LLM. The agent loop is tested with the deterministic planner. The real
+  providers need a key and network.
+
+## Layout
+
+```
+garimoto/
+  transport/   CAN frame, ISO-TP, virtual bus, socketcan, doip, recording link
+  protocol/    UDS client, OBD client, NRC decoder
+  sim/         virtual ECU and profiles (the test target)
+  agent/       graphs, planner, LLM providers, budgets, the loop
+  workers/     discovery, session, security access, DID, routine, fuzz
+  knowledge/   R155 threat mapping, weak-pattern library
+  safety/      the interlock gate
+  evidence/    SHA-256 evidence store, hash-chained audit log
+  report/      JSON and HTML report generator
+tests/         full suite, runs against the virtual ECU
+examples/      demo script and config files
+```
+
+## Scope and honest limits
+
+- GariMoto is a framework that drives known automotive libraries and its own
+  clients. It is not magic. It finds what its workers know to look for.
+- A sound OEM security-access algorithm stays unknown to the tool and nothing
+  unlocks. That is the correct result, not a miss.
+- A bad write can brick an ECU. Keep writes and flash off until you mean them.

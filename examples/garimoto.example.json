@@ -1,0 +1,39 @@
+{
+  "goal": "Find reachable UDS services and weak security access on the bench ECU.",
+  "target": {
+    "name": "ecu",
+    "transport": "virtual",
+    "tx_id": 2016,
+    "rx_id": 2024,
+    "extended_addressing": false,
+    "channel": "vcan0",
+    "doip_host": "",
+    "doip_logical_address": 3584
+  },
+  "safety": {
+    "bench_confirmed": false,
+    "dry_run": false,
+    "allow_writes": false,
+    "allow_ecu_reset": false,
+    "allow_flash": false,
+    "stop_on_unexpected_reset": true,
+    "secaccess_brute_budget": 0
+  },
+  "budget": {
+    "max_turns": 40,
+    "max_llm_tokens": 200000,
+    "request_rate_per_sec": 20.0,
+    "per_worker_timeout_sec": 2.0,
+    "probe_timeout_sec": 0.5
+  },
+  "llm": {
+    "provider": "deterministic",
+    "model": "",
+    "planner_model": "",
+    "worker_model": "",
+    "ollama_host": "http://localhost:11434",
+    "temperature": 0.0
+  },
+  "enabled_workers": [],
+  "output_dir": "garimoto-run"
+}

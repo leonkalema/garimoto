@@ -1,0 +1,148 @@
+"""GariMoto command line.
+
+Commands:
+  garimoto init [path]        write an example config file
+  garimoto scan [config]      run the agent against the target and write reports
+  garimoto workers            list registered workers
+  garimoto version
+
+With no config file, scan runs against the built-in virtual ECU so you can see
+the whole pipeline work without hardware. Point it at a config with a socketcan
+or doip transport for a real bench.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__, banner
+from .config import Config
+from .runner import run
+from .report import write_reports
+from .workers import registry
+
+
+def _cmd_init(args) -> int:
+    path = Path(args.path or "garimoto.json")
+    if path.exists() and not args.force:
+        print(f"{path} exists. Use --force to overwrite.")
+        return 1
+    cfg = Config.example()
+    path.write_text(cfg.to_json())
+    print(f"Wrote example config to {path}")
+    print("Edit it, set safety.bench_confirmed true for your own isolated target, then:")
+    print(f"  garimoto scan {path}")
+    return 0
+
+
+def _cmd_workers(args) -> int:
+    for name, worker in sorted(registry().items()):
+        print(f"  {name:24} {worker.description}")
+    return 0
+
+
+def _cmd_scan(args) -> int:
+    if args.config:
+        cfg = Config.from_file(args.config)
+    else:
+        cfg = Config.example()
+        cfg.safety.bench_confirmed = True  # the built-in sim is a safe target
+        print("No config given. Running against the built-in virtual ECU.\n")
+
+    if args.bench:
+        cfg.safety.bench_confirmed = True
+    if args.dry_run:
+        cfg.safety.dry_run = True
+    if args.output:
+        cfg.output_dir = args.output
+
+    print(banner())
+    print(f"Target: {cfg.target.name} ({cfg.target.transport})")
+    print(f"Goal:   {cfg.goal}")
+    print(f"Planner: {cfg.llm.provider}\n")
+
+    result = run(cfg)
+
+    if result.stopped_reason and not result.workers_run:
+        print(f"Run did not proceed: {result.stopped_reason}")
+        if "bench" in result.stopped_reason:
+            print("Pass --bench only for a target you own and have isolated, or set "
+                  "safety.bench_confirmed true in the config.")
+        return 2
+
+    print(result.summary())
+    print(f"Workers run: {', '.join(result.workers_run)}")
+    print()
+    for f in sorted(result.exploration.findings, key=lambda x: x.severity):
+        mark = "*" if f.severity in ("critical", "high") else " "
+        print(f" {mark} [{f.severity:8}] {f.title}")
+
+    paths = write_reports(result, cfg.output_dir)
+    print(f"\nReports written to {cfg.output_dir}/")
+    for kind, p in paths.items():
+        print(f"  {kind:7} {p}")
+    return 0
+
+
+def _cmd_sim_profile(args) -> int:
+    import json
+    from .sim.profiles import default_profile, profile_to_dict
+
+    path = Path(args.path or "ecu-profile.json")
+    if path.exists() and not args.force:
+        print(f"{path} exists. Use --force to overwrite.")
+        return 1
+    path.write_text(json.dumps(profile_to_dict(default_profile()), indent=2))
+    print(f"Wrote an editable ECU profile to {path}")
+    print("Edit it, then point a config's target.profile_path at it to use it as the sim target.")
+    return 0
+
+
+def _cmd_version(args) -> int:
+    print(f"GariMoto {__version__}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="garimoto", description="Autonomous automotive pentest agent. Bench use only.")
+    sub = p.add_subparsers(dest="command")
+
+    pi = sub.add_parser("init", help="write an example config file")
+    pi.add_argument("path", nargs="?", help="where to write the config")
+    pi.add_argument("--force", action="store_true")
+    pi.set_defaults(func=_cmd_init)
+
+    ps = sub.add_parser("scan", help="run the agent against the target")
+    ps.add_argument("config", nargs="?", help="config JSON (omit to use the virtual ECU)")
+    ps.add_argument("--bench", action="store_true", help="confirm the target is an isolated bench")
+    ps.add_argument("--dry-run", action="store_true", help="block state-changing actions")
+    ps.add_argument("--output", help="output directory for reports")
+    ps.set_defaults(func=_cmd_scan)
+
+    pw = sub.add_parser("workers", help="list registered workers")
+    pw.set_defaults(func=_cmd_workers)
+
+    pp = sub.add_parser("sim-profile", help="write an editable ECU profile JSON")
+    pp.add_argument("path", nargs="?", help="where to write the profile")
+    pp.add_argument("--force", action="store_true")
+    pp.set_defaults(func=_cmd_sim_profile)
+
+    pv = sub.add_parser("version", help="print version")
+    pv.set_defaults(func=_cmd_version)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, "command", None):
+        parser.print_help()
+        return 0
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,133 @@
+{
+  "name": "BenchECU",
+  "sessions": [
+    "0x01",
+    "0x02",
+    "0x03"
+  ],
+  "supported_services": [
+    "0x10",
+    "0x11",
+    "0x14",
+    "0x19",
+    "0x22",
+    "0x23",
+    "0x27",
+    "0x29",
+    "0x2E",
+    "0x31",
+    "0x34",
+    "0x35",
+    "0x37",
+    "0x3E"
+  ],
+  "memory_readable_unauthenticated": true,
+  "flash_requires_security": false,
+  "security": [
+    {
+      "level": "0x01",
+      "seed": "11223344",
+      "algorithm": "xor55",
+      "required_session": "0x03"
+    },
+    {
+      "level": "0x03",
+      "seed": "aabbccdd",
+      "algorithm": "proprietary",
+      "required_session": "0x02"
+    },
+    {
+      "level": "0x05",
+      "seed": "01020304",
+      "algorithm": "oem2",
+      "required_session": "0x03"
+    }
+  ],
+  "dids": {
+    "0xF190": {
+      "value": "ascii:WVWZZZ1KZAW000001",
+      "readable_in": [
+        "0x01",
+        "0x03"
+      ],
+      "writable_in": [],
+      "write_requires_security": true,
+      "sensitive": false
+    },
+    "0xF195": {
+      "value": "ascii:SWv1.4.2",
+      "readable_in": [
+        "0x01",
+        "0x03"
+      ],
+      "writable_in": [],
+      "write_requires_security": true,
+      "sensitive": false
+    },
+    "0xF18C": {
+      "value": "ascii:ECU-SN-0007",
+      "readable_in": [
+        "0x03"
+      ],
+      "writable_in": [],
+      "write_requires_security": true,
+      "sensitive": false
+    },
+    "0xF1A0": {
+      "value": "ascii:SECRET-CAL-KEY-7788",
+      "readable_in": [
+        "0x01",
+        "0x03"
+      ],
+      "writable_in": [],
+      "write_requires_security": true,
+      "sensitive": true
+    },
+    "0x0100": {
+      "value": "0001",
+      "readable_in": [
+        "0x01",
+        "0x03"
+      ],
+      "writable_in": [
+        "0x03"
+      ],
+      "write_requires_security": true,
+      "sensitive": false
+    },
+    "0x0200": {
+      "value": "00",
+      "readable_in": [
+        "0x01",
+        "0x03"
+      ],
+      "writable_in": [
+        "0x03"
+      ],
+      "write_requires_security": false,
+      "sensitive": false
+    }
+  },
+  "routines": {
+    "0x0203": {
+      "required_session": "0x03",
+      "requires_security": true,
+      "effect": "actuator"
+    },
+    "0xFF00": {
+      "required_session": "0x02",
+      "requires_security": true,
+      "effect": "reset"
+    }
+  },
+  "dtcs": [
+    [
+      "0x010203",
+      47
+    ],
+    [
+      "0xC00100",
+      8
+    ]
+  ]
+}
