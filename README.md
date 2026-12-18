@@ -1,21 +1,43 @@
-# GariMoto
+<div align="center">
 
-Autonomous automotive pentesting agent for CAN and UDS. A planner drives real
+# GARIMOTO
+
+**it talks to the bus. the bus talks back.**
+
+Autonomous automotive pentest agent for CAN and UDS. A planner drives real
 diagnostic tooling against an ECU, builds a findings graph with evidence, and
 writes an ISO 21434-flavoured report.
 
-Bench and lab use only, with written authorization. Vehicle to the core, and it
-runs on your terms.
+![license](https://img.shields.io/badge/license-Apache--2.0-b00020?style=for-the-badge)
+![python](https://img.shields.io/badge/python-3.9%2B-b00020?style=for-the-badge)
+![tests](https://img.shields.io/badge/tests-74%20passing-b00020?style=for-the-badge)
+![use](https://img.shields.io/badge/use-BENCH%20ONLY-000000?style=for-the-badge)
 
-Apache-2.0. Python 3.9+.
+</div>
 
 ```
-  ____             _ __  __       _
- / ___| __ _ _ __(_)  \/  | ___ | |_ ___
-| |  _ / _` | '__| | |\/| |/ _ \| __/ _ \
-| |_| | (_| | |  | | |  | | (_) | || (_) |
- \____|\__,_|_|  |_|_|  |_|\___/ \__\___/
+  ▄████  ▄▄▄       ██▀███   ██▓ ███▄ ▄███▓ ▒█████  ▄▄▄█████▓ ▒█████
+ ██▒ ▀█▒▒████▄    ▓██ ▒ ██▒▓██▒▓██▒▀█▀ ██▒▒██▒  ██▒▓  ██▒ ▓▒▒██▒  ██▒
+▒██░▄▄▄░▒██  ▀█▄  ▓██ ░▄█ ▒▒██▒▓██    ▓██░▒██░  ██▒▒ ▓██░ ▒░▒██░  ██▒
+░▓█  ██▓░██▄▄▄▄██ ▒██▀▀█▄  ░██░▒██    ▒██ ▒██   ██░░ ▓██▓ ░ ▒██   ██░
+░▒▓███▀▒ ▓█   ▓██▒░██▓ ▒██▒░██░▒██▒   ░██▒░ ████▓▒░  ▒██▒ ░ ░ ████▓▒░
+ ░▒   ▒  ▒▒   ▓▒█░░ ▒▓ ░▒▓░░▓  ░ ▒░   ░  ░░ ▒░▒░▒░   ▒ ░░   ░ ▒░▒░▒░
+  ░   ░   ▒   ▒▒ ░  ░▒ ░ ▒░ ▒ ░░  ░      ░  ░ ▒ ▒░     ░      ░ ▒ ▒░
+░ ░   ░   ░   ▒     ░░   ░  ▒ ░░      ░   ░ ░ ░ ▒    ░      ░ ░ ░ ▒
+      ░       ░  ░   ░      ░         ░       ░ ░               ░ ░
+
+            ___
+          .=   =.      G A R I M O T O
+         /  .-.  \   autonomous automotive pentest
+         |=(   )=|   ──────────────────────────────
+          \ `-' /    it talks to the bus. the bus talks back.
+           `===`     bench only. authorized targets only.
 ```
+
+> **Offensive automotive tooling.** Bench and lab use only, against ECUs you own
+> or have written authorization to test. A bad write can brick an ECU, and an
+> unauthorized scan can break the law. First runs go against a bench ECU or the
+> built-in virtual ECU, never a live vehicle.
 
 ## What it does
 
