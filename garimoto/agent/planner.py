@@ -28,6 +28,8 @@ DEFAULT_PIPELINE = [
     "security_access",
     "auth_probe",
     "did_enumeration",
+    "io_control",
+    "comm_control",
     "memory_read",
     "firmware_extract",
     "transfer_surface",

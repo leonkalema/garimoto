@@ -50,7 +50,7 @@ class EcuProfile:
     dtcs: list[tuple[int, int]] = field(default_factory=list)  # (dtc, status)
     # Services the ECU answers at all, by SID.
     supported_services: tuple[int, ...] = (
-        0x10, 0x11, 0x14, 0x19, 0x22, 0x23, 0x27, 0x29, 0x2E, 0x31,
+        0x10, 0x11, 0x14, 0x19, 0x22, 0x23, 0x27, 0x28, 0x29, 0x2E, 0x2F, 0x31,
         0x34, 0x35, 0x36, 0x37, 0x3E,
     )
     # Certificate-based Authentication service (UDS 0x29). Off by default, since
@@ -64,6 +64,12 @@ class EcuProfile:
     # For watchdog testing: if set, the ECU stops responding once it receives a
     # request whose payload starts with these bytes, modelling a crash/bus-off.
     crash_trigger: bytes | None = None
+    # IO control (0x2F): DIDs the ECU will let a tester drive, mapped to whether
+    # that control needs security access. A planted weakness leaves one open.
+    io_dids: dict = field(default_factory=lambda: {0x4101: False, 0x4001: True})
+    # Communication control (0x28): can a tester silence the ECU on the bus, and
+    # does it need security. Default weak: no security required.
+    comm_control_requires_security: bool = False
     # Secure boot: when enforced, the ECU rejects an unsigned or tampered image
     # at transfer exit. A weak ECU accepts it.
     secure_boot_enforced: bool = True

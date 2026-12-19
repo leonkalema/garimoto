@@ -10,7 +10,7 @@ writes an ISO 21434-flavoured report.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-b00020?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9%2B-b00020?style=for-the-badge)
-![tests](https://img.shields.io/badge/tests-97%20passing-b00020?style=for-the-badge)
+![tests](https://img.shields.io/badge/tests-107%20passing-b00020?style=for-the-badge)
 ![use](https://img.shields.io/badge/use-BENCH%20ONLY-000000?style=for-the-badge)
 
 </div>
@@ -102,6 +102,7 @@ For a modern gateway, set `"transport": "doip"` and `"doip_host"` instead.
 garimoto scan [config]     run the agent, write reports (no config: virtual ECU)
 garimoto init [path]       write an example config
 garimoto workers           list registered workers
+garimoto jtag [--output D]  write an OpenOCD JTAG/SWD handoff for a bench probe
 garimoto version
 ```
 
@@ -143,6 +144,8 @@ The findings then appear in the repo's Security tab. See
 | auth_probe | Detect the certificate-based Authentication service (0x29) |
 | did_enumeration | Read DIDs, flag secrets readable unauthenticated |
 | writable_did_discovery | Test whether DIDs write without security |
+| io_control | Force an actuator via 0x2F, flag control granted without security |
+| comm_control | Disable ECU transmission via 0x28, flag if accepted without security |
 | memory_read | Probe ReadMemoryByAddress (0x23), flag unauthenticated reads |
 | firmware_extract | Extract memory via 0x23, save a dump, prepare a Ghidra handoff |
 | transfer_surface | Check the flash download surface (0x34), gated behind allow_flash |

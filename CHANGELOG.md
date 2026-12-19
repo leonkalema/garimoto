@@ -38,4 +38,10 @@ against the virtual ECU before the next began.
   region via 0x23, saves firmware.bin, flags unauthenticated extraction, and writes
   a runnable Ghidra analyzeHeadless command (TriCore default for Aurix TC3xx).
 
-Workers grew from 8 to 16. Test suite grew to 97, all passing. Still Python 3.9+.
+- F13 Diagnostics manipulation. io_control (0x2F) forces an actuator and flags
+  control granted without security; comm_control (0x28) disables ECU transmission
+  and flags it if accepted without security. Both write-gated, both restore state.
+- F14 JTAG/SWD handoff. `garimoto jtag` writes an OpenOCD config, probe script and
+  runner that report whether chip debug is locked. Off-bus; needs a probe.
+
+Workers grew from 8 to 18. Test suite grew to 107, all passing. Still Python 3.9+.

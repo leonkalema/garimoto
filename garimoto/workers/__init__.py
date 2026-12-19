@@ -14,6 +14,7 @@ from . import session    # noqa: F401
 from . import secaccess  # noqa: F401
 from . import auth        # noqa: F401
 from . import did        # noqa: F401
+from . import manipulate  # noqa: F401
 from . import memory      # noqa: F401
 from . import firmware    # noqa: F401
 from . import transfer    # noqa: F401

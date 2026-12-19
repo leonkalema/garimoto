@@ -87,6 +87,8 @@ class VirtualEcu:
             uds.SID_READ_DATA_BY_ID: self._h_read_did,
             uds.SID_READ_MEMORY_BY_ADDRESS: self._h_read_memory,
             uds.SID_WRITE_DATA_BY_ID: self._h_write_did,
+            uds.SID_IO_CONTROL: self._h_io_control,
+            uds.SID_COMMUNICATION_CONTROL: self._h_comm_control,
             uds.SID_ROUTINE_CONTROL: self._h_routine,
             uds.SID_REQUEST_DOWNLOAD: self._h_request_download,
             uds.SID_REQUEST_UPLOAD: self._h_request_download,
@@ -196,6 +198,31 @@ class VirtualEcu:
             return self._neg(p[0], 0x33)
         entry.value = value
         return bytes([0x6E, p[1], p[2]])
+
+    def _h_io_control(self, p: bytes) -> bytes:
+        # [0x2F, did_hi, did_lo, controlParam, state...]
+        if len(p) < 4:
+            return self._neg(p[0], 0x13)
+        did = (p[1] << 8) | p[2]
+        if did not in self.profile.io_dids:
+            return self._neg(p[0], 0x31)  # requestOutOfRange
+        if self.session == 0x01:
+            return self._neg(p[0], 0x7F)  # needs a non-default session
+        requires_sec = self.profile.io_dids[did]
+        if requires_sec and not self.unlocked_levels:
+            return self._neg(p[0], 0x33)  # securityAccessDenied
+        # Positive: echo DID and control parameter.
+        return bytes([0x6F, p[1], p[2], p[3]])
+
+    def _h_comm_control(self, p: bytes) -> bytes:
+        # [0x28, controlType, communicationType]
+        if len(p) < 3:
+            return self._neg(p[0], 0x13)
+        if self.session == 0x01:
+            return self._neg(p[0], 0x7F)
+        if self.profile.comm_control_requires_security and not self.unlocked_levels:
+            return self._neg(p[0], 0x33)
+        return bytes([0x68, p[1]])
 
     def _h_routine(self, p: bytes) -> bytes:
         if len(p) < 4:

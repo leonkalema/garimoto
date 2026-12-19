@@ -37,6 +37,8 @@ WORKER_R155 = {
     "session_escalation": "19.1",
     "security_access": "20.1",
     "did_enumeration": "7.1",
+    "io_control": "16.2",
+    "comm_control": "4.3.2",
     "memory_read": "7.1",
     "firmware_extract": "7.1",
     "transfer_surface": "16.2",

@@ -117,6 +117,22 @@ def _cmd_sim_profile(args) -> int:
     return 0
 
 
+def _cmd_jtag(args) -> int:
+    from .analysis.openocd import write_handoff
+
+    out = args.output or "garimoto-jtag"
+    handoff = write_handoff(out)
+    print("JTAG/SWD is a chip-level debug interface, not the CAN bus.")
+    print("This writes an OpenOCD handoff you run on a bench with a debug probe.\n")
+    for k, v in handoff.items():
+        print(f"  {k:14} {v}")
+    print("\nEdit the config for your probe and target, then run:")
+    print(f"  {handoff['runner']}")
+    if not handoff["openocd_found"]:
+        print("\nOpenOCD was not found on PATH. Install it or set OPENOCD.")
+    return 0
+
+
 def _cmd_version(args) -> int:
     print(f"GariMoto {__version__}")
     return 0
@@ -154,6 +170,10 @@ def build_parser() -> argparse.ArgumentParser:
     pp.add_argument("path", nargs="?", help="where to write the profile")
     pp.add_argument("--force", action="store_true")
     pp.set_defaults(func=_cmd_sim_profile)
+
+    pj = sub.add_parser("jtag", help="write an OpenOCD JTAG/SWD handoff for a bench probe")
+    pj.add_argument("--output", help="output directory for the handoff")
+    pj.set_defaults(func=_cmd_jtag)
 
     pv = sub.add_parser("version", help="print version")
     pv.set_defaults(func=_cmd_version)
