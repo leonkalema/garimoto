@@ -25,6 +25,8 @@ scapy = ["scapy>=2.5"]
 # LLM providers for the live autonomous planner. Pick one.
 anthropic = ["anthropic>=0.40"]
 openai = ["openai>=1.40"]
+# Fault-injection campaigns need a glitcher.
+glitch = ["chipwhisperer>=5.6"]
 # Everything for development.
 dev = ["pytest>=7.0"]
 

@@ -44,4 +44,8 @@ against the virtual ECU before the next began.
 - F14 JTAG/SWD handoff. `garimoto jtag` writes an OpenOCD config, probe script and
   runner that report whether chip debug is locked. Off-bus; needs a probe.
 
-Workers grew from 8 to 18. Test suite grew to 107, all passing. Still Python 3.9+.
+- F15 Glitch-campaign scaffold. GariMoto arms and fires; a connected glitcher does
+  the fault. GlitchCampaign sweeps parameters synced to a UDS step, ChipWhisperer
+  backend (lazy) and a deterministic mock. `garimoto glitch` runs the demo sweep.
+
+Workers grew from 8 to 18. Test suite grew to 112, all passing. Still Python 3.9+.

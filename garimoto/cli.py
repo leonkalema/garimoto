@@ -133,6 +133,33 @@ def _cmd_jtag(args) -> int:
     return 0
 
 
+def _cmd_glitch(args) -> int:
+    from .glitch import MockGlitcher, GlitchCampaign, sweep
+
+    print("Glitch campaign. GariMoto arms and fires; a connected glitcher does the fault.")
+    print("This demo runs the sweep against a simulated vulnerable check, no hardware.\n")
+
+    # A simulated ECU check that only passes when a fault lands in a window.
+    glitcher = MockGlitcher(vulnerable_ext_offset=range(40, 45), vulnerable_width=range(7, 9))
+
+    def attempt() -> bool:
+        # On real hardware this would: send the UDS key, read the response.
+        # Here the simulated check passes only if the fault landed.
+        return glitcher.fault_lands()
+
+    grid = sweep(ext_offsets=range(0, 60, 5), widths=range(1, 12))
+    campaign = GlitchCampaign(glitcher, attempt)
+    result = campaign.run(grid)
+
+    print(f"swept {len(result.attempts)} parameter sets")
+    print(result.summary())
+    if result.found:
+        print(f"winning params: {result.winner.label()}")
+    print("\nTo run for real: wire a ChipWhisperer, use ChipWhispererGlitcher, and make")
+    print("attempt() send the UDS key or transfer-exit so the ECU op pulls the trigger.")
+    return 0
+
+
 def _cmd_version(args) -> int:
     print(f"GariMoto {__version__}")
     return 0
@@ -174,6 +201,9 @@ def build_parser() -> argparse.ArgumentParser:
     pj = sub.add_parser("jtag", help="write an OpenOCD JTAG/SWD handoff for a bench probe")
     pj.add_argument("--output", help="output directory for the handoff")
     pj.set_defaults(func=_cmd_jtag)
+
+    pg = sub.add_parser("glitch", help="run a glitch-campaign parameter sweep (demo)")
+    pg.set_defaults(func=_cmd_glitch)
 
     pv = sub.add_parser("version", help="print version")
     pv.set_defaults(func=_cmd_version)

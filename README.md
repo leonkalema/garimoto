@@ -10,7 +10,7 @@ writes an ISO 21434-flavoured report.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-b00020?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9%2B-b00020?style=for-the-badge)
-![tests](https://img.shields.io/badge/tests-107%20passing-b00020?style=for-the-badge)
+![tests](https://img.shields.io/badge/tests-112%20passing-b00020?style=for-the-badge)
 ![use](https://img.shields.io/badge/use-BENCH%20ONLY-000000?style=for-the-badge)
 
 </div>
@@ -103,6 +103,7 @@ garimoto scan [config]     run the agent, write reports (no config: virtual ECU)
 garimoto init [path]       write an example config
 garimoto workers           list registered workers
 garimoto jtag [--output D]  write an OpenOCD JTAG/SWD handoff for a bench probe
+garimoto glitch             run a glitch-campaign parameter sweep (demo)
 garimoto version
 ```
 
