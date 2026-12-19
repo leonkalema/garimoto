@@ -26,4 +26,16 @@ against the virtual ECU before the next began.
 - F9 DoIP vehicle discovery. Message build/parse for ISO 13400 vehicle
   identification; live broadcast validated on a bench.
 
-Workers grew from 8 to 13. Test suite grew to 74, all passing. Still Python 3.9+.
+- F10 CI mode and SARIF. `--fail-on` severity gates the exit code, `--ci` is a
+  shortcut, and every run writes report.sarif (SARIF 2.1.0) for code scanning.
+
+- F11 Secure-boot tests. Two workers drive the UDS update flow: secure_boot_tamper
+  pushes an unsigned image and flags it if installed, anti_rollback pushes a signed
+  older image and flags an accepted downgrade. Both flash-gated. Sim models
+  secure_boot_enforced and anti_rollback_enforced.
+
+- F12 Firmware extraction and Ghidra handoff. firmware_extract pulls a memory
+  region via 0x23, saves firmware.bin, flags unauthenticated extraction, and writes
+  a runnable Ghidra analyzeHeadless command (TriCore default for Aurix TC3xx).
+
+Workers grew from 8 to 16. Test suite grew to 97, all passing. Still Python 3.9+.

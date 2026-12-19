@@ -35,6 +35,8 @@ class VirtualEcu:
         self._thread: threading.Thread | None = None
         self.reset_count = 0
         self._crashed = False
+        self._download_active = False
+        self._xfer_buf = bytearray()
 
     # ---------- lifecycle ----------
 
@@ -88,6 +90,7 @@ class VirtualEcu:
             uds.SID_ROUTINE_CONTROL: self._h_routine,
             uds.SID_REQUEST_DOWNLOAD: self._h_request_download,
             uds.SID_REQUEST_UPLOAD: self._h_request_download,
+            uds.SID_TRANSFER_DATA: self._h_transfer_data,
             uds.SID_REQUEST_TRANSFER_EXIT: self._h_transfer_exit,
             uds.SID_READ_DTC: self._h_read_dtc,
             uds.SID_CLEAR_DTC: self._h_clear_dtc,
@@ -231,12 +234,41 @@ class VirtualEcu:
             return self._neg(p[0], 0x7F)  # serviceNotSupportedInActiveSession
         if self.profile.flash_requires_security and not self.unlocked_levels:
             return self._neg(p[0], 0x33)  # securityAccessDenied
+        # Start a fresh transfer buffer for a download.
+        if p[0] == uds.SID_REQUEST_DOWNLOAD:
+            self._download_active = True
+            self._xfer_buf = bytearray()
         # Positive RequestDownload/Upload: lengthFormatId + maxNumberOfBlockLength.
         return bytes([p[0] + 0x40, 0x20, 0x01, 0x00])
+
+    def _h_transfer_data(self, p: bytes) -> bytes:
+        if self.session != 0x02:
+            return self._neg(p[0], 0x7F)
+        if not self._download_active:
+            return self._neg(p[0], 0x24)  # requestSequenceError
+        seq = p[1] if len(p) > 1 else 0
+        self._xfer_buf.extend(p[2:])
+        return bytes([0x76, seq])
 
     def _h_transfer_exit(self, p: bytes) -> bytes:
         if self.session != 0x02:
             return self._neg(p[0], 0x7F)
+        if not self._download_active:
+            return self._neg(p[0], 0x24)  # requestSequenceError
+        img = bytes(self._xfer_buf)
+        self._download_active = False
+        # Verify the accumulated image. Reject on secure-boot or rollback failure.
+        from .profiles import SIM_FW_SIG_VALID
+
+        sig_ok = len(img) >= 3 and img[0] == SIM_FW_SIG_VALID
+        version = ((img[1] << 8) | img[2]) if len(img) >= 3 else 0
+        if self.profile.secure_boot_enforced and not sig_ok:
+            return self._neg(p[0], 0x72)  # generalProgrammingFailure (verification failed)
+        if self.profile.anti_rollback_enforced and version < self.profile.current_sw_version:
+            return self._neg(p[0], 0x72)  # rejected: older than installed version
+        # Accepted: the image is now "installed".
+        if version:
+            self.profile.current_sw_version = version
         return bytes([0x77])
 
     def _h_read_dtc(self, p: bytes) -> bytes:

@@ -26,6 +26,8 @@ SEV_COLOR = {
 
 
 def write_reports(result: RunResult, out_dir: str | Path) -> dict[str, str]:
+    from .sarif import to_sarif
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -34,13 +36,33 @@ def write_reports(result: RunResult, out_dir: str | Path) -> dict[str, str]:
     (out / "replay.json").write_text(json.dumps(result.frames.to_dict(), indent=2))
     (out / "audit.json").write_text(json.dumps(result.audit.to_dict(), indent=2))
     (out / "report.html").write_text(_html(result, data))
+    (out / "report.sarif").write_text(json.dumps(to_sarif(result), indent=2))
 
     return {
         "json": str(out / "report.json"),
         "html": str(out / "report.html"),
         "replay": str(out / "replay.json"),
         "audit": str(out / "audit.json"),
+        "sarif": str(out / "report.sarif"),
     }
+
+
+# Severity ranking, highest first. Used for CI exit-code gating.
+_SEV_RANK = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1}
+
+
+def highest_severity_rank(result: RunResult) -> int:
+    """The rank of the most severe finding, or 0 when there are none."""
+    ranks = [_SEV_RANK.get(f.severity, 0) for f in result.exploration.findings]
+    return max(ranks) if ranks else 0
+
+
+def meets_threshold(result: RunResult, threshold: str) -> bool:
+    """True if any finding is at or above the given severity threshold."""
+    want = _SEV_RANK.get(threshold, 0)
+    if want == 0:
+        return False
+    return highest_severity_rank(result) >= want
 
 
 def _result_dict(result: RunResult) -> dict:

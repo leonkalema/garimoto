@@ -44,12 +44,21 @@ def _cmd_workers(args) -> int:
 
 
 def _cmd_scan(args) -> int:
+    from .report import meets_threshold
+
+    # In CI mode, --fail-on defaults to "high" so the pipeline fails on a real issue.
+    fail_on = args.fail_on
+    if args.ci and fail_on == "none":
+        fail_on = "high"
+    quiet = args.ci or args.quiet
+
     if args.config:
         cfg = Config.from_file(args.config)
     else:
         cfg = Config.example()
         cfg.safety.bench_confirmed = True  # the built-in sim is a safe target
-        print("No config given. Running against the built-in virtual ECU.\n")
+        if not quiet:
+            print("No config given. Running against the built-in virtual ECU.\n")
 
     if args.bench:
         cfg.safety.bench_confirmed = True
@@ -58,7 +67,8 @@ def _cmd_scan(args) -> int:
     if args.output:
         cfg.output_dir = args.output
 
-    print(banner())
+    if not quiet:
+        print(banner())
     print(f"Target: {cfg.target.name} ({cfg.target.transport})")
     print(f"Goal:   {cfg.goal}")
     print(f"Planner: {cfg.llm.provider}\n")
@@ -83,6 +93,13 @@ def _cmd_scan(args) -> int:
     print(f"\nReports written to {cfg.output_dir}/")
     for kind, p in paths.items():
         print(f"  {kind:7} {p}")
+
+    # CI gating: exit 1 when findings reach the fail-on threshold.
+    if fail_on != "none" and meets_threshold(result, fail_on):
+        print(f"\nCI: findings at or above '{fail_on}'. Failing the run (exit 1).")
+        return 1
+    if fail_on != "none":
+        print(f"\nCI: no findings at or above '{fail_on}'. Passing (exit 0).")
     return 0
 
 
@@ -119,6 +136,15 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--bench", action="store_true", help="confirm the target is an isolated bench")
     ps.add_argument("--dry-run", action="store_true", help="block state-changing actions")
     ps.add_argument("--output", help="output directory for reports")
+    ps.add_argument(
+        "--fail-on",
+        choices=["critical", "high", "medium", "low", "info", "none"],
+        default="none",
+        help="exit 1 when a finding reaches this severity (for CI). Default none.",
+    )
+    ps.add_argument("--ci", action="store_true",
+                    help="CI mode: quiet output and fail-on high unless --fail-on is set")
+    ps.add_argument("--quiet", action="store_true", help="suppress the banner and intro lines")
     ps.set_defaults(func=_cmd_scan)
 
     pw = sub.add_parser("workers", help="list registered workers")

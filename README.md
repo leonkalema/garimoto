@@ -10,7 +10,7 @@ writes an ISO 21434-flavoured report.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-b00020?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9%2B-b00020?style=for-the-badge)
-![tests](https://img.shields.io/badge/tests-74%20passing-b00020?style=for-the-badge)
+![tests](https://img.shields.io/badge/tests-97%20passing-b00020?style=for-the-badge)
 ![use](https://img.shields.io/badge/use-BENCH%20ONLY-000000?style=for-the-badge)
 
 </div>
@@ -108,6 +108,29 @@ garimoto version
 Flags on `scan`: `--bench` confirms an isolated target, `--dry-run` blocks every
 state-changing action, `--output DIR` sets the report directory.
 
+## CI mode
+
+Run it in a pipeline. The exit code comes from the severity of what it finds, and
+every run writes `report.sarif` (SARIF 2.1.0) for code-scanning dashboards.
+
+```bash
+garimoto scan my-ecu.json --ci                 # fail on high or critical
+garimoto scan my-ecu.json --fail-on critical   # fail only on critical
+```
+
+Exit codes: `0` nothing at or above the threshold, `1` a finding reached it, `2`
+the run did not proceed. GitHub Actions example:
+
+```yaml
+- run: garimoto scan my-ecu.json --ci --output out
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with: { sarif_file: out/report.sarif }
+```
+
+The findings then appear in the repo's Security tab. See
+`docs/features/10-ci-and-sarif.md`.
+
 ## Workers
 
 | Worker | What it does |
@@ -121,7 +144,10 @@ state-changing action, `--output DIR` sets the report directory.
 | did_enumeration | Read DIDs, flag secrets readable unauthenticated |
 | writable_did_discovery | Test whether DIDs write without security |
 | memory_read | Probe ReadMemoryByAddress (0x23), flag unauthenticated reads |
+| firmware_extract | Extract memory via 0x23, save a dump, prepare a Ghidra handoff |
 | transfer_surface | Check the flash download surface (0x34), gated behind allow_flash |
+| secure_boot_tamper | Push an unsigned image through the update flow, flag if installed |
+| anti_rollback | Push a signed older image, flag if the ECU accepts a downgrade |
 | routine_enumeration | Find routines that run without security |
 | dtc_harvest | Read stored trouble codes |
 | can_fuzz | Send bounded malformed payloads, watch for crashes |

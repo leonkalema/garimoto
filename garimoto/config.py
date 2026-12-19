@@ -76,6 +76,27 @@ class BudgetConfig:
 
 
 @dataclass
+class FirmwareConfig:
+    """Images for the secure-boot tests. Optional.
+
+    On a real bench these are paths to firmware files you supply: a tampered or
+    unsigned image, and a validly-signed but older image. On the virtual
+    transport the workers synthesize sim images, so these can stay empty.
+    """
+
+    tampered_image: str = ""
+    older_image: str = ""
+    valid_image: str = ""
+    # Firmware extraction (ReadMemoryByAddress). Where to read and where to save.
+    dump_address: int = 0x00000000
+    dump_size: int = 256
+    dump_path: str = ""              # default: <output_dir>/firmware.bin
+    # Ghidra handoff. Processor defaults to TriCore (Aurix TC3xx class).
+    ghidra_processor: str = "TriCore:LE:32:default"
+    run_ghidra: bool = False         # if true and Ghidra is found, run it
+
+
+@dataclass
 class LLMConfig:
     """Which planner drives the run.
 
@@ -99,6 +120,7 @@ class Config:
     safety: SafetyConfig = field(default_factory=SafetyConfig)
     budget: BudgetConfig = field(default_factory=BudgetConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
+    firmware: FirmwareConfig = field(default_factory=FirmwareConfig)
     # Workers the agent is allowed to call. Empty means all registered ones.
     enabled_workers: list[str] = field(default_factory=list)
     # Optional seed-to-key provider, as "module:attr" or "/path/file.py:attr".
@@ -125,6 +147,7 @@ class Config:
             safety=SafetyConfig(**d.get("safety", {})),
             budget=BudgetConfig(**d.get("budget", {})),
             llm=LLMConfig(**d.get("llm", {})),
+            firmware=FirmwareConfig(**d.get("firmware", {})),
             enabled_workers=list(d.get("enabled_workers", [])),
             key_provider=d.get("key_provider", ""),
             output_dir=d.get("output_dir", "garimoto-run"),

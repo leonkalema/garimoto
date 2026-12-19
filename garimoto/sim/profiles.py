@@ -51,7 +51,7 @@ class EcuProfile:
     # Services the ECU answers at all, by SID.
     supported_services: tuple[int, ...] = (
         0x10, 0x11, 0x14, 0x19, 0x22, 0x23, 0x27, 0x29, 0x2E, 0x31,
-        0x34, 0x35, 0x37, 0x3E,
+        0x34, 0x35, 0x36, 0x37, 0x3E,
     )
     # Certificate-based Authentication service (UDS 0x29). Off by default, since
     # many current ECUs do not implement it. The handler gates on this flag.
@@ -64,6 +64,24 @@ class EcuProfile:
     # For watchdog testing: if set, the ECU stops responding once it receives a
     # request whose payload starts with these bytes, modelling a crash/bus-off.
     crash_trigger: bytes | None = None
+    # Secure boot: when enforced, the ECU rejects an unsigned or tampered image
+    # at transfer exit. A weak ECU accepts it.
+    secure_boot_enforced: bool = True
+    # Anti-rollback: when enforced, the ECU rejects a validly-signed image whose
+    # version is older than what it runs.
+    anti_rollback_enforced: bool = True
+    current_sw_version: int = 5
+
+
+# Sim-only firmware convention, so the virtual ECU can model signature validity
+# and version without real crypto. A real ECU and real images do not use this.
+SIM_FW_SIG_VALID = 0xA5
+
+
+def sim_firmware_image(sig_valid: bool, version: int, payload: bytes = b"\x00\x00\x00\x00") -> bytes:
+    """Build a sim firmware image: [sig marker][version hi][version lo][payload]."""
+    marker = SIM_FW_SIG_VALID if sig_valid else 0x00
+    return bytes([marker, (version >> 8) & 0xFF, version & 0xFF]) + payload
 
 
 def default_profile() -> EcuProfile:
