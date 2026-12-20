@@ -60,6 +60,7 @@ class Planner:
     def __init__(self, llm: ChatLLM, pipeline: list[str] | None = None) -> None:
         self.llm = llm
         self.pipeline = pipeline or list(DEFAULT_PIPELINE)
+        self.last_reject = ""
 
     def _deterministic_next(self, available: list[str], ran: set[str]) -> Intent | None:
         for name in self.pipeline:
@@ -71,36 +72,42 @@ class Planner:
                 return Intent(worker=name, args={}, rationale="remaining worker")
         return None
 
-    def next_intent(self, *, goal: str, available: list[str], ran: set[str], state_summary: str) -> Intent | None:
+    def next_intent(self, *, goal: str, available: list[str], ran: set[str], state_summary: str, descriptions: dict | None = None) -> Intent | None:
         if isinstance(self.llm, DeterministicLLM):
             return self._deterministic_next(available, ran)
 
         remaining = [w for w in available if w not in ran]
         if not remaining:
             return None
+        desc = descriptions or {}
+        worker_lines = "\n".join(f"- {w}: {desc.get(w, '')}".rstrip() for w in remaining)
         user = (
             f"Goal: {goal}\n"
             f"Workers already run: {sorted(ran) or 'none'}\n"
-            f"Workers available now: {remaining}\n"
+            f"Workers available now (name: what the test does):\n{worker_lines}\n"
             f"State so far:\n{state_summary}\n"
-            "Choose the next worker."
+            "Choose the next worker by its exact name."
         )
+        reason = ""
         try:
             raw = self.llm.complete(PLANNER_SYSTEM, user).strip()
             decision = _parse_json_object(raw)
-            if decision.get("done"):
+            valid, done, worker, args, rationale, why = _validate_decision(decision, remaining)
+            if valid and done:
                 return None
-            worker = decision.get("worker")
-            if worker in remaining:
-                return Intent(
-                    worker=worker,
-                    args=decision.get("args", {}) or {},
-                    rationale=decision.get("rationale", "llm choice"),
-                )
-        except Exception:
-            pass
-        # Fall back so a bad reply never stalls the run.
-        return self._deterministic_next(available, ran)
+            if valid:
+                return Intent(worker=worker, args=args, rationale=rationale)
+            reason = why
+        except Exception as exc:
+            reason = f"unparseable reply: {exc}"
+        # Reject anything off-schema and fall back, so a bad or out-of-scope reply
+        # never stalls the run and never runs a worker the model invented.
+        self.last_reject = reason
+        fb = self._deterministic_next(available, ran)
+        if fb is not None and reason:
+            fb = Intent(worker=fb.worker, args=fb.args,
+                        rationale=f"fallback (planner reply rejected: {reason}); {fb.rationale}")
+        return fb
 
 
 def _parse_json_object(text: str) -> dict:
@@ -114,3 +121,35 @@ def _parse_json_object(text: str) -> dict:
     if start == -1 or end == -1:
         raise ValueError("no JSON object in reply")
     return json.loads(text[start:end + 1])
+
+
+def _validate_decision(decision, remaining):
+    """Strict schema for a planner decision.
+
+    Accepts exactly two shapes and nothing else:
+      {"done": true, "rationale": "<str>"}
+      {"worker": "<name in remaining>", "args": {<obj>}, "rationale": "<str>"}
+    Returns (valid, done, worker, args, rationale, why). On invalid, why says
+    what failed so the run can log the rejection and fall back deterministically.
+    """
+    if not isinstance(decision, dict):
+        return (False, False, None, {}, "", "reply was not a JSON object")
+    if decision.get("done") is True:
+        rat = decision.get("rationale", "")
+        if not isinstance(rat, str):
+            return (False, False, None, {}, "", "done rationale is not a string")
+        return (True, True, None, {}, rat, "")
+    worker = decision.get("worker")
+    if not isinstance(worker, str):
+        return (False, False, None, {}, "", "missing or non-string worker")
+    if worker not in remaining:
+        return (False, False, None, {}, "", f"worker {worker!r} is not in the allowed list")
+    args = decision.get("args", {})
+    if args is None:
+        args = {}
+    if not isinstance(args, dict):
+        return (False, False, None, {}, "", "args is not an object")
+    rationale = decision.get("rationale", "llm choice")
+    if not isinstance(rationale, str):
+        return (False, False, None, {}, "", "rationale is not a string")
+    return (True, False, worker, args, rationale, "")

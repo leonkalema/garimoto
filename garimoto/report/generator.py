@@ -274,7 +274,7 @@ def _html(result: RunResult, data: dict) -> str:
       <div><span class="k">Transport</span><span class="v">{html.escape(data['transport'])}</span></div>
       <div><span class="k">Findings</span><span class="v">{len(findings)}</span></div>
       <div><span class="k">Top severity</span><span class="v">{html.escape(top_sev.upper())}</span></div>
-      <div><span class="k">Evidence</span><span class="v {'ok' if data['verified'] else 'bad'}">{verified}</span></div>
+      <div><span class="k">Integrity</span><span class="v {'ok' if data['verified'] else 'bad'}">{verified}</span></div>
       <div><span class="k">Run</span><span class="v">{stopped}</span></div>
     </div>
   </header>
@@ -298,8 +298,10 @@ def _html(result: RunResult, data: dict) -> str:
   <footer>
     <b>GARIMOTO</b> &mdash; bench and lab use only, with written authorization.
     Severity reflects damage potential and reachability, not a raw CVSS score.
-    A finding stamped VERIFIED re-hashed to its stored evidence id. Reproduce any
-    finding frame for frame from replay.json.
+    A finding stamped VERIFIED re-hashed to its stored evidence id. That proves
+    the evidence is intact and untampered. It does not prove the finding's
+    conclusion is correct, nor that it is exploitable on real hardware. Integrity
+    is not accuracy. Reproduce any finding frame for frame from replay.json.
   </footer>
 </div>
 </body>

@@ -186,6 +186,15 @@ Two modes, same interface.
   environment (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). A bad model reply never
   stalls a run: it falls back to the deterministic choice.
 
+The planner decides what to test next. It never decides when to stop. Every
+registered worker runs before a scan can finish, whichever planner is in use.
+An LLM can set order and priority. It cannot cut coverage short. Whether each
+worker could fully execute, or was blocked or skipped, is recorded in the
+coverage matrix, so "ran" is never confused with "tested".
+
+The full split of code-enforced invariants versus planner guidance is in
+[docs/PLANNING_CONTRACT.md](docs/PLANNING_CONTRACT.md).
+
 ```bash
 pip install -e ".[anthropic]"
 export ANTHROPIC_API_KEY=...
@@ -218,6 +227,12 @@ Every run writes to the output directory:
 
 Evidence ids are the SHA-256 of their content. A finding is marked confirmed
 only when its evidence re-hashes to its stored id.
+
+That confirmation is integrity, not accuracy. It proves the finding is anchored
+to real captured traffic that nobody altered, and that nothing was fabricated.
+It does not prove the conclusion drawn from that traffic is correct, or that the
+finding is exploitable on real hardware. Treat `Evidence integrity: verified` as
+chain of custody, not a verdict on the finding.
 
 ## What is tested, and what needs your bench
 

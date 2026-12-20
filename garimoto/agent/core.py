@@ -21,7 +21,7 @@ from .budget import Budget, BudgetExceeded
 from .coverage import Coverage
 from .graph import AssetGraph, ExplorationGraph
 from .llm import build_llm
-from .planner import Planner
+from .planner import Planner, Intent
 from ..workers import registry, WorkerContext
 
 
@@ -47,14 +47,16 @@ class RunResult:
         return (
             f"{len(self.exploration.findings)} findings ("
             + ", ".join(parts) + ") across "
-            + f"{len(self.assets.all())} assets. Evidence verified: {self.verified}."
+            + f"{len(self.assets.all())} assets. Evidence integrity: {'verified' if self.verified else 'FAILED'}."
         )
 
 
 class Agent:
-    def __init__(self, config: Config, link: DiagLink, can_bus=None) -> None:
+    def __init__(self, config: Config, link: DiagLink, can_bus=None, progress=None) -> None:
         config.validate()
         self.config = config
+        self._progress = progress
+        self._turn = 0
         self.can_bus = can_bus
         self.assets = AssetGraph()
         self.exploration = ExplorationGraph(config.goal)
@@ -93,6 +95,20 @@ class Agent:
             lines.append(f"  [{f.severity}] {f.title}")
         return "\n".join(lines)
 
+    def _emit(self, msg: str) -> None:
+        if self._progress is not None:
+            try:
+                self._progress(msg)
+            except Exception:
+                pass
+
+    def _planner_label(self) -> str:
+        prov = self.config.llm.provider
+        if prov == "deterministic":
+            return prov
+        model = self.config.llm.planner_model or self.config.llm.model or "?"
+        return f"{prov}:{model}"
+
     def run(self) -> RunResult:
         self.audit.append("note", "run started", goal=self.config.goal, target=self.config.target.name)
 
@@ -121,31 +137,72 @@ class Agent:
 
         ran: set[str] = set()
         reason = "planner finished"
+        # Coverage floor: once set, drain any workers the planner left unrun.
+        # The planner picks order and priority, but it may not end a scan while
+        # registered workers have never run. An LLM that stops early would under-
+        # test the ECU and miss findings, so completeness is enforced here.
+        drain = None
         # Watchdog baseline: is the ECU alive before we start?
         self._was_alive = self._check_liveness()
         try:
             while True:
                 self.budget.tick_turn()
-                intent = self.planner.next_intent(
-                    goal=self.config.goal,
-                    available=self._available_workers(),
-                    ran=ran,
-                    state_summary=self._state_summary(),
-                )
-                if intent is None:
-                    break
+                self._turn += 1
+                if drain is None:
+                    if self.config.llm.provider != "deterministic":
+                        self._emit(f"turn {self._turn}: planner ({self._planner_label()}) deciding...")
+                    avail = self._available_workers()
+                    reg = registry()
+                    intent = self.planner.next_intent(
+                        goal=self.config.goal,
+                        available=avail,
+                        ran=ran,
+                        state_summary=self._state_summary(),
+                        descriptions={n: reg[n].description for n in avail if n in reg},
+                    )
+                    if intent is None:
+                        remaining = [w for w in self._available_workers() if w not in ran]
+                        if not remaining:
+                            self._emit("planner finished, all workers covered")
+                            break
+                        drain = remaining
+                        reason = "coverage floor: ran remaining workers after planner stopped early"
+                        self._emit(
+                            f"coverage floor: planner stopped with {len(remaining)} worker(s) unrun; "
+                            "running them so the scan is complete"
+                        )
+                if drain is not None:
+                    nextname = None
+                    while drain:
+                        cand = drain.pop(0)
+                        if cand not in ran:
+                            nextname = cand
+                            break
+                    if nextname is None:
+                        break
+                    intent = Intent(
+                        worker=nextname,
+                        args={},
+                        rationale="coverage floor: every registered worker must run before the scan finishes",
+                    )
                 worker = registry().get(intent.worker)
                 if worker is None:
                     ran.add(intent.worker)
                     continue
                 self.audit.append("decision", f"run worker {intent.worker}", rationale=intent.rationale)
+                self._emit(f"  -> {intent.worker}: {intent.rationale}")
                 self.budget.throttle()
+                before = len(self.exploration.findings)
                 try:
                     worker.run(ctx)
                 except SafetyViolation as exc:
                     self.audit.append("note", f"worker {intent.worker} hit safety gate", reason=str(exc))
+                    self._emit(f"     {intent.worker} stopped by safety gate")
                 except Exception as exc:  # a worker failure should not kill the run
                     self.audit.append("note", f"worker {intent.worker} error", error=repr(exc))
+                    self._emit(f"     {intent.worker} error: {exc!r}")
+                delta = len(self.exploration.findings) - before
+                self._emit(f"     {intent.worker} done (+{delta} finding{'' if delta == 1 else 's'}, {len(self.exploration.findings)} total)")
                 ran.add(intent.worker)
                 self.budget.check_tokens(self.llm.token_estimate())
 

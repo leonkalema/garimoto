@@ -41,6 +41,7 @@ class CanFuzz(Worker):
         anomalies = 0
         for payload in cases:
             positive, nrc, data = ctx.uds.probe_service(payload)
+            ctx.cover("fuzz", payload.hex(), "accepted" if positive else "rejected")
             # A malformed request drawing a positive response is suspicious.
             if positive:
                 ev = ctx.evidence.add(

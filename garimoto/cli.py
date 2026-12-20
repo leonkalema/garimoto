@@ -73,7 +73,10 @@ def _cmd_scan(args) -> int:
     print(f"Goal:   {cfg.goal}")
     print(f"Planner: {cfg.llm.provider}\n")
 
-    result = run(cfg)
+    def _progress(msg):
+        print(msg, flush=True)
+
+    result = run(cfg, progress=None if quiet else _progress)
 
     if result.stopped_reason and not result.workers_run:
         print(f"Run did not proceed: {result.stopped_reason}")
@@ -88,6 +91,15 @@ def _cmd_scan(args) -> int:
     for f in sorted(result.exploration.findings, key=lambda x: x.severity):
         mark = "*" if f.severity in ("critical", "high") else " "
         print(f" {mark} [{f.severity:8}] {f.title}")
+
+    cov = result.coverage.to_dict()
+    if not quiet and (cov["matrix"] or cov["skipped"]):
+        print("\nCoverage (what was actually tested, not just which workers ran)")
+        for cat, info in sorted(cov["matrix"].items()):
+            by = ", ".join(f"{k} {v}" for k, v in sorted(info["by_result"].items()))
+            print(f"  {cat:16} tested {info['tested']:>2}  ({by})")
+        for cat, reason in sorted(cov["skipped"].items()):
+            print(f"  {cat:16} not tested  ({reason})")
 
     paths = write_reports(result, cfg.output_dir)
     print(f"\nReports written to {cfg.output_dir}/")
