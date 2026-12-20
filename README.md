@@ -2,11 +2,13 @@
 
 # GARIMOTO
 
+### Autonomous Automotive Cybersecurity Testing
+
 **it talks to the bus. the bus talks back.**
 
-Autonomous automotive pentest agent for CAN and UDS. A planner drives real
-diagnostic tooling against an ECU, builds a findings graph with evidence, and
-writes an ISO 21434-flavoured report.
+An open-source, AI-assisted ECU security testing framework for CAN, ISO-TP, UDS
+and DoIP. It brings diagnostic testing, evidence-backed findings and ISO/SAE
+21434-oriented reporting into one framework, for authorised lab environments.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-b00020?style=for-the-badge)
 ![python](https://img.shields.io/badge/python-3.9%2B-b00020?style=for-the-badge)
@@ -46,9 +48,10 @@ test, a worker runs it over the UDS client, and results go into two graphs: one
 for what exists on the target, one for what the run tried and proved. Every
 finding points to the exact request and response that justify it.
 
-It is built from the same idea as the ARTEX-family AI pentest agents, but it
-speaks the car's language. Those tools target web and network services. GariMoto
-targets CAN, ISO-TP and UDS.
+Most security agents speak the language of web and network services. GariMoto
+speaks the car's. It works in CAN, ISO-TP, UDS and DoIP, and it brings diagnostic
+testing, evidence-backed findings and ISO/SAE 21434-oriented reporting into one
+framework for authorised lab environments.
 
 ## Run it now, no hardware
 

@@ -100,105 +100,207 @@ def _result_dict(result: RunResult) -> dict:
 
 
 def _html(result: RunResult, data: dict) -> str:
+    findings = data["findings"]
+
+    # Severity tally for the threat bar.
+    counts = {s: 0 for s in SEV_ORDER}
+    for f in findings:
+        counts[f["severity"]] = counts.get(f["severity"], 0) + 1
+    threat_cells = "".join(
+        f'<div class="tcell tcell--{s}"><b>{counts[s]}</b><span>{s}</span></div>'
+        for s in SEV_ORDER
+    )
+    top_sev = next((s for s in SEV_ORDER if counts.get(s)), "info")
+
+    # Findings as numbered forensic entries.
     rows = []
-    for f in data["findings"]:
-        color = SEV_COLOR.get(f["severity"], "#555")
-        ev = ", ".join(e[:12] for e in f["evidence_ids"]) or "none"
-        rows.append(
-            f"""
-          <div class="finding">
-            <div class="sev" style="background:{color}">{html.escape(f['severity'].upper())}</div>
-            <div class="body">
-              <h3>{html.escape(f['title'])} {'✓' if f['confirmed'] else ''}</h3>
-              <p>{html.escape(f['detail'])}</p>
-              <dl>
-                <div><dt>R155</dt><dd>{html.escape(f['r155_class'] or '-')}</dd></div>
-                <div><dt>CWE</dt><dd>{html.escape(f['cwe'] or '-')}</dd></div>
-                <div><dt>Assets</dt><dd>{html.escape(', '.join(f['assets']) or '-')}</dd></div>
-                <div><dt>Evidence</dt><dd>{html.escape(ev)}</dd></div>
-              </dl>
-            </div>
-          </div>"""
-        )
-    findings_html = "\n".join(rows) or "<p>No findings.</p>"
+    for i, f in enumerate(findings, 1):
+        sev = f["severity"]
+        ev = " ".join(e[:10] for e in f["evidence_ids"]) or "--"
+        stamp = '<span class="stamp">VERIFIED</span>' if f["confirmed"] else ""
+        rows.append(f"""
+      <article class="fnd fnd--{sev}">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-{i:03d}</span>
+            <span class="tag tag--{sev}">{html.escape(sev.upper())}</span>
+            {stamp}
+          </div>
+          <h3 class="fnd__title">{html.escape(f['title'])}</h3>
+          <p class="fnd__detail">{html.escape(f['detail'])}</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">{html.escape(f['r155_class'] or '--')}</span></div>
+            <div><span class="k">CWE</span><span class="v">{html.escape(f['cwe'] or '--')}</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">{html.escape(', '.join(f['assets']) or '--')}</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">{html.escape(ev)}</span></div>
+          </div>
+        </div>
+      </article>""")
+    findings_html = "\n".join(rows) or '<p class="empty">No findings. The surface tested came back clean.</p>'
 
-    assets_html = "\n".join(
-        f"<li><code>{html.escape(a['key'])}</code> {html.escape(a['label'])}</li>"
-        for a in data["assets"]
-    ) or "<li>none</li>"
-
+    # Coverage as a diagnostic matrix of tiles.
     cov = data.get("coverage", {})
-    cov_rows = []
+    tiles = []
     for category, info in sorted(cov.get("matrix", {}).items()):
-        by_result = ", ".join(f"{k}: {v}" for k, v in sorted(info["by_result"].items()))
-        cov_rows.append(
-            f"<tr><td>{html.escape(category)}</td><td>{info['tested']}</td>"
-            f"<td>{html.escape(by_result)}</td></tr>"
+        br = " ".join(f"{k}:{v}" for k, v in sorted(info["by_result"].items()))
+        tiles.append(
+            f'<div class="ctile"><div class="ctile__cat">{html.escape(category)}</div>'
+            f'<div class="ctile__n">{info["tested"]}</div>'
+            f'<div class="ctile__r mono">{html.escape(br)}</div></div>'
         )
     for category, reason in sorted(cov.get("skipped", {}).items()):
-        cov_rows.append(
-            f"<tr><td>{html.escape(category)}</td><td>skipped</td>"
-            f"<td>{html.escape(reason)}</td></tr>"
+        tiles.append(
+            f'<div class="ctile ctile--skip"><div class="ctile__cat">{html.escape(category)}</div>'
+            f'<div class="ctile__n">--</div>'
+            f'<div class="ctile__r mono">skipped: {html.escape(reason)}</div></div>'
         )
     coverage_html = (
-        "<table class='cov'><thead><tr><th>Category</th><th>Tested</th><th>Outcome</th></tr></thead>"
-        "<tbody>" + "\n".join(cov_rows) + "</tbody></table>"
-    ) if cov_rows else "<p>No coverage recorded.</p>"
+        f'<div class="cgrid">{"".join(tiles)}</div>' if tiles
+        else '<p class="empty">No coverage recorded.</p>'
+    )
+
+    # Assets as tagged mono rows.
+    assets_html = "".join(
+        f'<div class="arow"><span class="akind">{html.escape(a["kind"])}</span>'
+        f'<span class="akey mono">{html.escape(a["key"])}</span>'
+        f'<span class="alabel">{html.escape(a["label"])}</span></div>'
+        for a in data["assets"]
+    ) or '<p class="empty">none</p>'
+
+    verified = "PASS" if data["verified"] else "FAIL"
+    stopped = html.escape(data["stopped_reason"] or "completed")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GariMoto report: {html.escape(data['target'])}</title>
+<title>GARIMOTO // {html.escape(data['target'])}</title>
 <style>
-  body {{ font: 15px/1.5 -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; color: #1a1a1a; background: #f6f7f9; }}
-  header {{ background: #11151c; color: #fff; padding: 24px 32px; }}
-  header h1 {{ margin: 0 0 4px; font-size: 22px; }}
-  header p {{ margin: 2px 0; color: #aeb6c2; font-size: 13px; }}
-  main {{ max-width: 920px; margin: 0 auto; padding: 24px 32px 64px; }}
-  .summary {{ background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; padding: 16px 20px; margin: 16px 0 28px; }}
-  .finding {{ display: flex; background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; margin: 12px 0; overflow: hidden; }}
-  .finding .sev {{ color: #fff; font-weight: 700; font-size: 11px; letter-spacing: .5px; padding: 14px 10px; writing-mode: vertical-rl; text-align: center; }}
-  .finding .body {{ padding: 12px 18px; }}
-  .finding h3 {{ margin: 2px 0 6px; font-size: 16px; }}
-  .finding p {{ margin: 0 0 10px; }}
-  dl {{ display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; margin: 0; font-size: 13px; }}
-  dl > div {{ display: flex; gap: 6px; }}
-  dt {{ color: #6b7280; font-weight: 600; }}
-  dd {{ margin: 0; }}
-  code {{ background: #eef0f3; padding: 1px 5px; border-radius: 4px; font-size: 12px; }}
-  h2 {{ font-size: 15px; text-transform: uppercase; letter-spacing: .5px; color: #4b5563; margin-top: 32px; }}
-  .note {{ font-size: 12px; color: #6b7280; margin-top: 40px; border-top: 1px solid #e2e5ea; padding-top: 12px; }}
-  table.cov {{ width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e5ea; border-radius: 10px; overflow: hidden; font-size: 13px; }}
-  table.cov th, table.cov td {{ text-align: left; padding: 8px 12px; border-bottom: 1px solid #eef0f3; }}
-  table.cov th {{ background: #f0f2f5; color: #4b5563; }}
+  :root {{
+    --bg: #0a0b0d; --panel: #101216; --panel2: #15181e; --line: #23262e;
+    --ink: #e7e9ec; --dim: #8b929e; --faint: #5b616c;
+    --red: #ff2d2d; --crit: #ff2d2d; --high: #ff6b2c; --med: #ffb020; --low: #4ea8de; --info: #6b7280;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--mono); font-size: 14px; line-height: 1.55;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  }}
+  .wrap {{ max-width: 980px; margin: 0 auto; padding: 0 24px 80px; }}
+
+  /* header band */
+  .band {{ height: 4px; background: linear-gradient(90deg, var(--red), #7a0000); }}
+  header {{ border-bottom: 1px solid var(--line); padding: 28px 0 22px; }}
+  .wordmark {{ font-size: 34px; font-weight: 800; letter-spacing: 6px; margin: 0; color: #fff; }}
+  .wordmark b {{ color: var(--red); }}
+  .tagline {{ color: var(--faint); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin: 6px 0 20px; }}
+  .meta {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }}
+  .meta > div {{ background: var(--panel); padding: 10px 12px; }}
+  .meta .k {{ color: var(--faint); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; display: block; }}
+  .meta .v {{ color: var(--ink); }}
+  .meta .v.ok {{ color: #35d07f; }} .meta .v.bad {{ color: var(--red); }}
+
+  /* threat bar */
+  .threat {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); margin: 28px 0; }}
+  .tcell {{ background: var(--panel); padding: 16px 12px; text-align: center; border-top: 3px solid var(--line); }}
+  .tcell b {{ display: block; font-size: 30px; font-weight: 800; color: var(--ink); }}
+  .tcell span {{ font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--faint); }}
+  .tcell--critical {{ border-top-color: var(--crit); }}
+  .tcell--high {{ border-top-color: var(--high); }}
+  .tcell--medium {{ border-top-color: var(--med); }}
+  .tcell--low {{ border-top-color: var(--low); }}
+  .tcell--info {{ border-top-color: var(--info); }}
+
+  /* section headers */
+  h2 {{ font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim);
+        margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }}
+  h2::before {{ content: "// "; color: var(--red); }}
+
+  /* findings */
+  .fnd {{ display: flex; background: var(--panel); border: 1px solid var(--line); margin: 10px 0; }}
+  .fnd__rail {{ width: 4px; background: var(--info); flex: none; }}
+  .fnd--critical .fnd__rail {{ background: var(--crit); }}
+  .fnd--high .fnd__rail {{ background: var(--high); }}
+  .fnd--medium .fnd__rail {{ background: var(--med); }}
+  .fnd--low .fnd__rail {{ background: var(--low); }}
+  .fnd__main {{ padding: 14px 18px; flex: 1; min-width: 0; }}
+  .fnd__head {{ display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }}
+  .fid {{ color: var(--faint); font-size: 11px; letter-spacing: 1px; }}
+  .tag {{ font-size: 10px; font-weight: 700; letter-spacing: 1.5px; padding: 2px 8px; color: #0a0b0d; }}
+  .tag--critical {{ background: var(--crit); }} .tag--high {{ background: var(--high); }}
+  .tag--medium {{ background: var(--med); }} .tag--low {{ background: var(--low); color: #fff; }}
+  .tag--info {{ background: var(--info); color: #fff; }}
+  .stamp {{ margin-left: auto; font-size: 10px; letter-spacing: 2px; color: #35d07f; border: 1px solid #1f6b43; padding: 2px 8px; }}
+  .fnd__title {{ margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #fff; }}
+  .fnd__detail {{ margin: 0 0 12px; color: var(--dim); font-size: 13px; }}
+  .kv {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }}
+  .kv > div {{ background: var(--panel2); padding: 7px 10px; display: flex; gap: 10px; }}
+  .kv .k {{ color: var(--faint); font-size: 10px; letter-spacing: 1.5px; min-width: 64px; }}
+  .kv .v {{ color: var(--ink); font-size: 12px; word-break: break-word; }}
+  .mono {{ font-family: var(--mono); }}
+
+  /* coverage grid */
+  .cgrid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }}
+  .ctile {{ background: var(--panel); padding: 12px; }}
+  .ctile--skip {{ background: var(--panel2); opacity: .75; }}
+  .ctile__cat {{ font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--faint); }}
+  .ctile__n {{ font-size: 26px; font-weight: 800; color: var(--ink); line-height: 1.1; }}
+  .ctile__r {{ font-size: 11px; color: var(--dim); }}
+
+  /* assets */
+  .arow {{ display: flex; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }}
+  .akind {{ font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #0a0b0d; background: var(--dim); padding: 1px 7px; flex: none; }}
+  .akey {{ color: var(--red); flex: none; }}
+  .alabel {{ color: var(--dim); }}
+
+  .empty {{ color: var(--faint); padding: 10px 0; }}
+
+  footer {{ margin-top: 48px; border: 1px solid #3a1414; border-left: 4px solid var(--red); background: #140a0a; padding: 16px 18px; color: var(--dim); font-size: 12px; }}
+  footer b {{ color: var(--red); letter-spacing: 1px; }}
 </style>
 </head>
 <body>
-<header>
-  <h1>GariMoto security report</h1>
-  <p>Target: {html.escape(data['target'])} ({html.escape(data['transport'])})</p>
-  <p>Goal: {html.escape(data['goal'])}</p>
-</header>
-<main>
-  <div class="summary">
-    <strong>{html.escape(data['summary'])}</strong><br>
-    Workers run: {html.escape(', '.join(data['workers_run']) or 'none')}<br>
-    Evidence verified: {data['verified']} &middot; Stopped: {html.escape(data['stopped_reason'] or 'normal')}
+<div class="band"></div>
+<div class="wrap">
+  <header>
+    <h1 class="wordmark">GARI<b>MOTO</b></h1>
+    <div class="tagline">it talks to the bus // the bus talks back</div>
+    <div class="meta">
+      <div><span class="k">Target</span><span class="v">{html.escape(data['target'])}</span></div>
+      <div><span class="k">Transport</span><span class="v">{html.escape(data['transport'])}</span></div>
+      <div><span class="k">Findings</span><span class="v">{len(findings)}</span></div>
+      <div><span class="k">Top severity</span><span class="v">{html.escape(top_sev.upper())}</span></div>
+      <div><span class="k">Evidence</span><span class="v {'ok' if data['verified'] else 'bad'}">{verified}</span></div>
+      <div><span class="k">Run</span><span class="v">{stopped}</span></div>
+    </div>
+  </header>
+
+  <div class="threat">{threat_cells}</div>
+
+  <div style="color:var(--dim);font-size:13px;margin:-8px 0 8px">
+    <span style="color:var(--faint)">GOAL</span> &nbsp; {html.escape(data['goal'])}<br>
+    <span style="color:var(--faint)">WORKERS</span> &nbsp; {html.escape(', '.join(data['workers_run']) or 'none')}
   </div>
+
   <h2>Findings</h2>
   {findings_html}
-  <h2>Coverage</h2>
+
+  <h2>Coverage Matrix</h2>
   {coverage_html}
-  <h2>Assets discovered</h2>
-  <ul>{assets_html}</ul>
-  <p class="note">
-    GariMoto. Bench and lab use only, with written authorization. Severity reflects
-    damage potential and reachability, not a raw CVSS score. A finding marked with a
-    check has evidence that re-hashed to its stored id. Reproduce any finding from
-    replay.json.
-  </p>
-</main>
+
+  <h2>Assets Discovered</h2>
+  {assets_html}
+
+  <footer>
+    <b>GARIMOTO</b> &mdash; bench and lab use only, with written authorization.
+    Severity reflects damage potential and reachability, not a raw CVSS score.
+    A finding stamped VERIFIED re-hashed to its stored evidence id. Reproduce any
+    finding frame for frame from replay.json.
+  </footer>
+</div>
 </body>
 </html>"""

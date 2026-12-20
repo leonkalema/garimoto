@@ -11,7 +11,7 @@ License: Apache-2.0. Language: Python. Status: planning.
 
 ## 1. Transport and hardware layer
 
-The part that talks to the car. None of the ARTEX-family tools have this.
+The part that talks to the car. A web or network security tool never has this.
 
 - SocketCAN support (Linux, any adapter that enumerates as a CAN interface)
 - CAN and CAN-FD framing
@@ -40,7 +40,7 @@ The intelligence that knows what to send.
 
 ## 3. Agent core
 
-The brain, reusing the ARTEX dual-graph idea, built fresh under Apache-2.0.
+The brain: a planner-worker loop over a dual-graph model, built fresh under Apache-2.0.
 
 - Planner-worker loop: planner splits a goal into intents, workers run them
 - Asset graph: ECUs, services, data identifiers, routines, sessions discovered
@@ -91,7 +91,7 @@ The guardrails that keep you from bricking a bench ECU.
 
 ## 7. Evidence and audit
 
-Borrowed from Plumb and ARTEX-Ultra, adapted to the bus.
+Evidence and audit, adapted to the bus.
 
 - SHA-256 evidence anchoring on every finding
 - Complete frame-level capture per intent, exportable as a CAN log

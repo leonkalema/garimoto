@@ -1,4 +1,4 @@
-"""The two graphs, borrowed in spirit from ARTEX and rebuilt here.
+"""The two graphs that hold a run's knowledge.
 
 Asset graph: what exists on the target. ECU, services, DIDs, routines, sessions,
 security levels. One source of truth.
