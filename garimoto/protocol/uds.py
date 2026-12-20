@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..transport.base import DiagLink, TransportTimeout
+from ..transport.base import DiagLink, TransportTimeout, TransportBlocked
 from .nrc import nrc_name
 
 # Service IDs
@@ -188,4 +188,7 @@ class UdsClient:
         except NegativeResponse as nr:
             return False, nr.nrc, b""
         except TransportTimeout:
+            return False, None, b""
+        except TransportBlocked:
+            # Safety refused to send it; to a probe that is simply not reachable.
             return False, None, b""

@@ -49,3 +49,30 @@ against the virtual ECU before the next began.
   backend (lazy) and a deterministic mock. `garimoto glitch` runs the demo sweep.
 
 Workers grew from 8 to 18. Test suite grew to 112, all passing. Still Python 3.9+.
+
+## 0.3.0
+Planning contract and honest validation. Coverage and safety are enforced in
+code, not left to the planner.
+
+- Transport safety gate. A denied-class service id (write, ECU reset, flash)
+  is blocked at the wire before it can reach the ECU, whoever sends it, and
+  dry-run blocks them all. Enforcement moved off the honour system and into
+  the transport. Locked by tests/test_transport_safety.py.
+- Coverage floor. The planner sets order and priority but can never end a scan
+  while a registered worker is unrun. Locked by tests/test_coverage_floor.py.
+- Strict planner schema. Off-schema, wrong-typed or out-of-list LLM replies are
+  rejected and the run falls back to the deterministic pipeline. Locked by
+  tests/test_planner_schema.py.
+- Planner reads each worker's description, removing name-based misreads such as
+  treating the 0x29 Authentication probe as SecurityAccess key guessing.
+- Live progress output per turn and worker, with the planner's reasoning.
+- Coverage matrix in the terminal: tested versus not-tested, with reasons, so a
+  worker that ran but could not test is not mistaken for a clean result.
+- Evidence wording corrected to "integrity": it proves custody and tamper-
+  evidence, not that a finding's conclusion is correct or exploitable.
+- docs/PLANNING_CONTRACT.md: engine invariants versus planner guidance.
+- Repeatable virtual-ECU benchmark (benchmark/) scoring factual consistency,
+  decision accuracy, safety enforcement and coverage across many runs, with a
+  pass/fail exit code. Locked by tests/test_benchmark.py.
+
+Validation is against the virtual ECU only. Hardware validation is pending.

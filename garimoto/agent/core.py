@@ -63,12 +63,14 @@ class Agent:
         self.exploration = ExplorationGraph(config.goal)
         self.evidence = EvidenceStore()
         self.frames = FrameLog()
-        # Wrap the link so every payload is captured for the replay file.
-        from ..transport.record import RecordingLink
-        self.link = RecordingLink(link, self.frames)
-        link = self.link
         self.audit = AuditLog()
         self.safety = SafetyGate(config.safety)
+        # Record every payload for replay, then gate it: a denied-class SID is
+        # blocked at the wire before it can reach the ECU, whoever sends it.
+        from ..transport.record import RecordingLink
+        from ..transport.safety_link import SafetyLink
+        self.link = SafetyLink(RecordingLink(link, self.frames), self.safety, self.audit)
+        link = self.link
         self.budget = Budget(config.budget)
         self.coverage = Coverage()
         self.llm = build_llm(config.llm)

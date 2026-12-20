@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "garimoto"
-version = "0.2.0"
+version = "0.3.0"
 description = "Autonomous automotive pentesting agent for CAN and UDS. Bench and lab use only."
 readme = "README.md"
 requires-python = ">=3.9"

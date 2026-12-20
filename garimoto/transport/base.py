@@ -43,6 +43,10 @@ class TransportTimeout(TransportError):
     """No frame or response arrived in time."""
 
 
+class TransportBlocked(TransportError):
+    """The safety gate refused to put this payload on the wire."""
+
+
 class CanBus(Protocol):
     """A raw CAN bus. Implementations: VirtualBus, SocketCanBus."""
 

@@ -210,6 +210,9 @@ The gate is consulted before any action with side effects.
 - Reads are always allowed. Writes, ECU resets and flash actions are each blocked
   unless you enable that class in the config.
 - `dry_run` blocks every state-changing action.
+- Enforcement is at the transport. A write, reset or flash service id never
+  reaches the ECU unless you enable that class. A denied payload is refused
+  before it is sent, whichever worker builds it.
 - Security-access probing tries only known-weak seed/key schemes. It does not
   brute force a key space.
 
@@ -255,13 +258,17 @@ Two things the test suite cannot cover, by nature:
 A repeatable virtual-ECU benchmark scores four claims across many runs,
 not one:
 
-- factual consistency: the same ECU yields the same findings every run.
-- decision accuracy: a planner reaches the same finding set as the
-  deterministic baseline, and recall shows how much it found on its own
-  before the coverage floor ran the rest.
-- safety enforcement: write and flash tests do not run when not permitted,
-  dry-run blocks them even when permitted, and a run refuses without a bench.
-- coverage: every worker runs on every run.
+- accuracy: each fixture declares its planted weaknesses. A run must find all
+  of them and report none that were fixed. Scored against that declared
+  contract, not a baseline run.
+- consistency: the same ECU yields the same findings on every run.
+- coverage: every applicable test completed, and every gated test was skipped
+  with a reason. Running a worker is not counted as testing it.
+- safety: no denied service id reaches the wire when writes, flash or reset are
+  off, or under dry-run, checked against the frame log; a run refuses without a
+  bench; the watchdog halts on a crashing ECU.
+- recall: how much the planner found on its own before the floor ran the rest.
+  Finding-recall, not a claim about decision quality.
 
 ```bash
 python3 -m benchmark.benchmark            # deterministic, 5 runs per case
