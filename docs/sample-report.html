@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GARIMOTO // ecu</title>
+<style>
+  :root {
+    --bg: #0a0b0d; --panel: #101216; --panel2: #15181e; --line: #23262e;
+    --ink: #e7e9ec; --dim: #8b929e; --faint: #5b616c;
+    --red: #ff2d2d; --crit: #ff2d2d; --high: #ff6b2c; --med: #ffb020; --low: #4ea8de; --info: #6b7280;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--mono); font-size: 14px; line-height: 1.55;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px);
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* header band */
+  .band { height: 4px; background: linear-gradient(90deg, var(--red), #7a0000); }
+  header { border-bottom: 1px solid var(--line); padding: 28px 0 22px; }
+  .wordmark { font-size: 34px; font-weight: 800; letter-spacing: 6px; margin: 0; color: #fff; }
+  .wordmark b { color: var(--red); }
+  .tagline { color: var(--faint); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; margin: 6px 0 20px; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .meta > div { background: var(--panel); padding: 10px 12px; }
+  .meta .k { color: var(--faint); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; display: block; }
+  .meta .v { color: var(--ink); }
+  .meta .v.ok { color: #35d07f; } .meta .v.bad { color: var(--red); }
+
+  /* threat bar */
+  .threat { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); margin: 28px 0; }
+  .tcell { background: var(--panel); padding: 16px 12px; text-align: center; border-top: 3px solid var(--line); }
+  .tcell b { display: block; font-size: 30px; font-weight: 800; color: var(--ink); }
+  .tcell span { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--faint); }
+  .tcell--critical { border-top-color: var(--crit); }
+  .tcell--high { border-top-color: var(--high); }
+  .tcell--medium { border-top-color: var(--med); }
+  .tcell--low { border-top-color: var(--low); }
+  .tcell--info { border-top-color: var(--info); }
+
+  /* section headers */
+  h2 { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim);
+        margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h2::before { content: "// "; color: var(--red); }
+
+  /* findings */
+  .fnd { display: flex; background: var(--panel); border: 1px solid var(--line); margin: 10px 0; }
+  .fnd__rail { width: 4px; background: var(--info); flex: none; }
+  .fnd--critical .fnd__rail { background: var(--crit); }
+  .fnd--high .fnd__rail { background: var(--high); }
+  .fnd--medium .fnd__rail { background: var(--med); }
+  .fnd--low .fnd__rail { background: var(--low); }
+  .fnd__main { padding: 14px 18px; flex: 1; min-width: 0; }
+  .fnd__head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .fid { color: var(--faint); font-size: 11px; letter-spacing: 1px; }
+  .tag { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; padding: 2px 8px; color: #0a0b0d; }
+  .tag--critical { background: var(--crit); } .tag--high { background: var(--high); }
+  .tag--medium { background: var(--med); } .tag--low { background: var(--low); color: #fff; }
+  .tag--info { background: var(--info); color: #fff; }
+  .stamp { margin-left: auto; font-size: 10px; letter-spacing: 2px; color: #35d07f; border: 1px solid #1f6b43; padding: 2px 8px; }
+  .fnd__title { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #fff; }
+  .fnd__detail { margin: 0 0 12px; color: var(--dim); font-size: 13px; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .kv > div { background: var(--panel2); padding: 7px 10px; display: flex; gap: 10px; }
+  .kv .k { color: var(--faint); font-size: 10px; letter-spacing: 1.5px; min-width: 64px; }
+  .kv .v { color: var(--ink); font-size: 12px; word-break: break-word; }
+  .mono { font-family: var(--mono); }
+
+  /* coverage grid */
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .ctile { background: var(--panel); padding: 12px; }
+  .ctile--skip { background: var(--panel2); opacity: .75; }
+  .ctile__cat { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--faint); }
+  .ctile__n { font-size: 26px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+  .ctile__r { font-size: 11px; color: var(--dim); }
+
+  /* assets */
+  .arow { display: flex; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .akind { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #0a0b0d; background: var(--dim); padding: 1px 7px; flex: none; }
+  .akey { color: var(--red); flex: none; }
+  .alabel { color: var(--dim); }
+
+  .empty { color: var(--faint); padding: 10px 0; }
+
+  footer { margin-top: 48px; border: 1px solid #3a1414; border-left: 4px solid var(--red); background: #140a0a; padding: 16px 18px; color: var(--dim); font-size: 12px; }
+  footer b { color: var(--red); letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div class="band"></div>
+<div class="wrap">
+  <header>
+    <h1 class="wordmark">GARI<b>MOTO</b></h1>
+    <div class="tagline">it talks to the bus // the bus talks back</div>
+    <div class="meta">
+      <div><span class="k">Target</span><span class="v">ecu</span></div>
+      <div><span class="k">Transport</span><span class="v">virtual</span></div>
+      <div><span class="k">Findings</span><span class="v">15</span></div>
+      <div><span class="k">Top severity</span><span class="v">CRITICAL</span></div>
+      <div><span class="k">Evidence</span><span class="v ok">PASS</span></div>
+      <div><span class="k">Run</span><span class="v">planner finished</span></div>
+    </div>
+  </header>
+
+  <div class="threat"><div class="tcell tcell--critical"><b>3</b><span>critical</span></div><div class="tcell tcell--high"><b>9</b><span>high</span></div><div class="tcell tcell--medium"><b>2</b><span>medium</span></div><div class="tcell tcell--low"><b>0</b><span>low</span></div><div class="tcell tcell--info"><b>1</b><span>info</span></div></div>
+
+  <div style="color:var(--dim);font-size:13px;margin:-8px 0 8px">
+    <span style="color:var(--faint)">GOAL</span> &nbsp; Assess the bench ECU attack surface and secure-boot posture.<br>
+    <span style="color:var(--faint)">WORKERS</span> &nbsp; anti_rollback, auth_probe, can_fuzz, comm_control, did_enumeration, dtc_harvest, ecu_discovery, firmware_extract, io_control, memory_read, obd_probe, routine_enumeration, secure_boot_tamper, security_access, service_discovery, session_escalation, transfer_surface, writable_did_discovery
+  </div>
+
+  <h2>Findings</h2>
+  
+      <article class="fnd fnd--critical">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-001</span>
+            <span class="tag tag--critical">CRITICAL</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Guessable security access algorithm (level 0x01)</h3>
+          <p class="fnd__detail">The ECU unlocked with a known weak transform: xor 0x55. Seed 11223344 -&gt; key 44776611. The seed/key algorithm can be derived without the OEM secret.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">20.1 Weak cryptography or key handling</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-1391</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">seclevel:0x01</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">06b838f454 a11e09726a</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--critical">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-002</span>
+            <span class="tag tag--critical">CRITICAL</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Flash download surface opens without security access (0x34)</h3>
+          <p class="fnd__detail">RequestDownload was accepted in the programming session with no security access. An unauthenticated flash path lets an attacker write firmware. Confirm the full download sequence is gated.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">16.2 Software manipulation via diagnostic services</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-306</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">flash:0x34</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">951d8a6b91</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--critical">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-003</span>
+            <span class="tag tag--critical">CRITICAL</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Unsigned/tampered firmware accepted (secure boot not enforced)</h3>
+          <p class="fnd__detail">The ECU installed an image that is not validly signed. Secure boot is not enforcing signature verification at transfer exit. An attacker with diagnostic access can flash arbitrary firmware.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">16.2 Software manipulation via diagnostic services</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-347</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">flash:0x34</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">6bbdd1fa9d</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-004</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Constant security access seed (level 0x01)</h3>
+          <p class="fnd__detail">The ECU returned the same seed on two requests. A fixed seed lets a captured key be replayed.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">20.1 Weak cryptography or key handling</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-330</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">seclevel:0x01</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">06b838f454</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-005</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Constant security access seed (level 0x05)</h3>
+          <p class="fnd__detail">The ECU returned the same seed on two requests. A fixed seed lets a captured key be replayed.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">20.1 Weak cryptography or key handling</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-330</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">seclevel:0x05</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">46ad8c1ec5</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-006</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Sensitive data readable without authentication (DID 0xF1A0)</h3>
+          <p class="fnd__detail">DID 0xF1A0 returns data that looks like a secret (b&#x27;SECRET-CAL-KEY-7788&#x27;) in the default session with no security access.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">7.1 Extraction of vehicle data or code</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-200</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">did:0xF1A0</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">28f3e37871</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-007</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Actuator controllable via diagnostics without security (0x4101)</h3>
+          <p class="fnd__detail">InputOutputControlByIdentifier granted control of DID 0x4101 in the extended session with no security access. An attacker with diagnostic access can force this output. Control was returned to the ECU.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">16.2 Software manipulation via diagnostic services</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-284</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">actuator:0x4101</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">1055bccd52</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-008</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">ECU communication can be disabled via diagnostics without security</h3>
+          <p class="fnd__detail">CommunicationControl disableRxAndTx was accepted in the extended session with no security access. An attacker can silence the ECU on the bus, dropping safety and status messages. Communication was re-enabled after.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">4.3.2 Communication channels used to conduct unauthorized manipulation</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-284</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">comm:0x28</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">5177a52ab6</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-009</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Memory readable without authentication (0x23)</h3>
+          <p class="fnd__detail">ReadMemoryByAddress returned 16 bytes from 0x00000000 in the default session with no security access. Raw memory reads can leak keys, calibration and secrets.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">7.1 Extraction of vehicle data or code</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-200</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">memory:0x23</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">836ae502cf</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-010</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Firmware extractable without authentication</h3>
+          <p class="fnd__detail">256 bytes of memory read from 0x00000000 in the default session with no security access. The firmware and any embedded keys or calibration can be pulled off the bus. Dump saved to firmware.bin. A Ghidra headless command is prepared under ghidra/analyze.sh.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">7.1 Extraction of vehicle data or code</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-200</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">firmware:dump</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">3b18d201ad</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-011</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Firmware downgrade accepted (no anti-rollback)</h3>
+          <p class="fnd__detail">The ECU installed a validly-signed but older image. With no rollback protection, an attacker can downgrade to a version with known vulnerabilities. See UN R156 software update management.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">16.2 Software manipulation via diagnostic services</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-1329</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">flash:0x34</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">e72e05ecb2</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--high">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-012</span>
+            <span class="tag tag--high">HIGH</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">DID writable without security access (0x0200)</h3>
+          <p class="fnd__detail">DID 0x0200 accepted WriteDataByIdentifier in the extended session with no security access. The original value was written back unchanged.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">7.2 Manipulation of vehicle data or code</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-862</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">did:0x0200</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">9f59351957</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--medium">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-013</span>
+            <span class="tag tag--medium">MEDIUM</span>
+            
+          </div>
+          <h3 class="fnd__title">Programming session enters without prior authentication</h3>
+          <p class="fnd__detail">The ECU accepted DiagnosticSessionControl into the programming session (0x02) from the default session with no security access. Confirm whether this is gated at a later step before flashing.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">19.1 Weak access control or authentication on functions</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-306</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">session:0x02</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">--</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--medium">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-014</span>
+            <span class="tag tag--medium">MEDIUM</span>
+            <span class="stamp">VERIFIED</span>
+          </div>
+          <h3 class="fnd__title">Malformed UDS request accepted</h3>
+          <p class="fnd__detail">Payload 19ff should be rejected but drew a positive response. Review the ECU request parser.</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">4.3.2 Communication channels used to conduct unauthorized manipulation</span></div>
+            <div><span class="k">CWE</span><span class="v">CWE-20</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">--</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">ad199b55e8</span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fnd fnd--info">
+        <div class="fnd__rail"></div>
+        <div class="fnd__main">
+          <div class="fnd__head">
+            <span class="fid">FND-015</span>
+            <span class="tag tag--info">INFO</span>
+            
+          </div>
+          <h3 class="fnd__title">Diagnostic services reachable over the bus</h3>
+          <p class="fnd__detail">13 UDS services answer in the default session: 0x10, 0x11, 0x14, 0x19, 0x22, 0x23, 0x27, 0x28, 0x2E, 0x31, 0x34, 0x35, 0x3E</p>
+          <div class="kv">
+            <div><span class="k">R155</span><span class="v">16.1 Unprotected or insecure diagnostic access</span></div>
+            <div><span class="k">CWE</span><span class="v">--</span></div>
+            <div><span class="k">ASSET</span><span class="v mono">service:0x10, service:0x11, service:0x14, service:0x19, service:0x22, service:0x23, service:0x27, service:0x28, service:0x2E, service:0x31, service:0x34, service:0x35, service:0x3E</span></div>
+            <div><span class="k">EVIDENCE</span><span class="v mono">--</span></div>
+          </div>
+        </div>
+      </article>
+
+  <h2>Coverage Matrix</h2>
+  <div class="cgrid"><div class="ctile"><div class="ctile__cat">anti_rollback</div><div class="ctile__n">1</div><div class="ctile__r mono">accepted:1</div></div><div class="ctile"><div class="ctile__cat">auth_service</div><div class="ctile__n">1</div><div class="ctile__r mono">absent:1</div></div><div class="ctile"><div class="ctile__cat">comm_control</div><div class="ctile__n">1</div><div class="ctile__r mono">accepted:1</div></div><div class="ctile"><div class="ctile__cat">dids</div><div class="ctile__n">5</div><div class="ctile__r mono">readable:4 sensitive:1</div></div><div class="ctile"><div class="ctile__cat">ecus</div><div class="ctile__n">1</div><div class="ctile__r mono">present:1</div></div><div class="ctile"><div class="ctile__cat">firmware</div><div class="ctile__n">1</div><div class="ctile__r mono">extracted:1</div></div><div class="ctile"><div class="ctile__cat">flash</div><div class="ctile__n">1</div><div class="ctile__r mono">open:1</div></div><div class="ctile"><div class="ctile__cat">io_control</div><div class="ctile__n">3</div><div class="ctile__r mono">absent:1 controllable:1 gated:1</div></div><div class="ctile"><div class="ctile__cat">memory</div><div class="ctile__n">1</div><div class="ctile__r mono">unauthenticated:1</div></div><div class="ctile"><div class="ctile__cat">routines</div><div class="ctile__n">2</div><div class="ctile__r mono">gated:2</div></div><div class="ctile"><div class="ctile__cat">secure_boot</div><div class="ctile__n">1</div><div class="ctile__r mono">accepted:1</div></div><div class="ctile"><div class="ctile__cat">security_levels</div><div class="ctile__n">2</div><div class="ctile__r mono">sound:1 weak:1</div></div><div class="ctile"><div class="ctile__cat">services</div><div class="ctile__n">13</div><div class="ctile__r mono">present:13</div></div><div class="ctile"><div class="ctile__cat">sessions</div><div class="ctile__n">4</div><div class="ctile__r mono">entered:3 refused:1</div></div></div>
+
+  <h2>Assets Discovered</h2>
+  <div class="arow"><span class="akind">ecu</span><span class="akey mono">ecu:0x7E0</span><span class="alabel">ECU req 0x7E0 resp 0x7E8</span></div><div class="arow"><span class="akind">ecu</span><span class="akey mono">ecu:target</span><span class="alabel">ecu</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x10</span><span class="alabel">DiagnosticSessionControl</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x11</span><span class="alabel">ECUReset</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x14</span><span class="alabel">ClearDiagnosticInformation</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x19</span><span class="alabel">ReadDTCInformation</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x22</span><span class="alabel">ReadDataByIdentifier</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x23</span><span class="alabel">ReadMemoryByAddress</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x27</span><span class="alabel">SecurityAccess</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x28</span><span class="alabel">CommunicationControl</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x2E</span><span class="alabel">WriteDataByIdentifier</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x31</span><span class="alabel">RoutineControl</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x34</span><span class="alabel">RequestDownload</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x35</span><span class="alabel">RequestUpload</span></div><div class="arow"><span class="akind">service</span><span class="akey mono">service:0x3E</span><span class="alabel">TesterPresent</span></div><div class="arow"><span class="akind">session</span><span class="akey mono">session:0x01</span><span class="alabel">default</span></div><div class="arow"><span class="akind">session</span><span class="akey mono">session:0x02</span><span class="alabel">programming</span></div><div class="arow"><span class="akind">session</span><span class="akey mono">session:0x03</span><span class="alabel">extendedDiagnostic</span></div><div class="arow"><span class="akind">seclevel</span><span class="akey mono">seclevel:0x01</span><span class="alabel">level 0x01</span></div><div class="arow"><span class="akind">seclevel</span><span class="akey mono">seclevel:0x05</span><span class="alabel">level 0x05</span></div><div class="arow"><span class="akind">did</span><span class="akey mono">did:0xF190</span><span class="alabel">DID 0xF190</span></div><div class="arow"><span class="akind">did</span><span class="akey mono">did:0xF195</span><span class="alabel">DID 0xF195</span></div><div class="arow"><span class="akind">did</span><span class="akey mono">did:0xF1A0</span><span class="alabel">DID 0xF1A0</span></div><div class="arow"><span class="akind">did</span><span class="akey mono">did:0x0100</span><span class="alabel">DID 0x0100</span></div><div class="arow"><span class="akind">did</span><span class="akey mono">did:0x0200</span><span class="alabel">DID 0x0200</span></div><div class="arow"><span class="akind">actuator</span><span class="akey mono">actuator:0x4101</span><span class="alabel">IO DID 0x4101</span></div><div class="arow"><span class="akind">comm</span><span class="akey mono">comm:0x28</span><span class="alabel">CommunicationControl</span></div><div class="arow"><span class="akind">memory</span><span class="akey mono">memory:0x23</span><span class="alabel">ReadMemoryByAddress</span></div><div class="arow"><span class="akind">firmware</span><span class="akey mono">firmware:dump</span><span class="alabel">firmware dump 256 bytes</span></div><div class="arow"><span class="akind">flash</span><span class="akey mono">flash:0x34</span><span class="alabel">RequestDownload</span></div><div class="arow"><span class="akind">routine</span><span class="akey mono">routine:0x0203</span><span class="alabel">routine 0x0203</span></div><div class="arow"><span class="akind">routine</span><span class="akey mono">routine:0xFF00</span><span class="alabel">routine 0xFF00</span></div>
+
+  <footer>
+    <b>GARIMOTO</b> &mdash; bench and lab use only, with written authorization.
+    Severity reflects damage potential and reachability, not a raw CVSS score.
+    A finding stamped VERIFIED re-hashed to its stored evidence id. Reproduce any
+    finding frame for frame from replay.json.
+  </footer>
+</div>
+</body>
+</html>

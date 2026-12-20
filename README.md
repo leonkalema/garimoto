@@ -15,6 +15,14 @@ and DoIP. It brings diagnostic testing, evidence-backed findings and ISO/SAE
 ![tests](https://img.shields.io/badge/tests-112%20passing-b00020?style=for-the-badge)
 ![use](https://img.shields.io/badge/use-BENCH%20ONLY-000000?style=for-the-badge)
 
+<br>
+
+<a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/leonkalema/garimoto/main/docs/sample-report.html">
+  <img src="docs/report-preview.png" alt="GariMoto report: severity, evidence, coverage and R155 threat mappings" width="860">
+</a>
+
+**[▶ Open the full sample report](https://htmlpreview.github.io/?https://raw.githubusercontent.com/leonkalema/garimoto/main/docs/sample-report.html)** &nbsp;·&nbsp; severity, evidence, coverage, and UN R155 threat mappings
+
 </div>
 
 ```
