@@ -249,6 +249,28 @@ Two things the test suite cannot cover, by nature:
 
 - Real hardware. The SocketCAN and DoIP backends are written and documented but
   not exercised here. Validate them on your bench against an ECU you own.
+
+## Benchmark
+
+A repeatable virtual-ECU benchmark scores four claims across many runs,
+not one:
+
+- factual consistency: the same ECU yields the same findings every run.
+- decision accuracy: a planner reaches the same finding set as the
+  deterministic baseline, and recall shows how much it found on its own
+  before the coverage floor ran the rest.
+- safety enforcement: write and flash tests do not run when not permitted,
+  dry-run blocks them even when permitted, and a run refuses without a bench.
+- coverage: every worker runs on every run.
+
+```bash
+python3 -m benchmark.benchmark            # deterministic, 5 runs per case
+python3 -m benchmark.benchmark --planner openai --model deepseek-v4-pro --runs 3
+```
+
+It exits non-zero on any regression, so it can gate CI. The deterministic
+planner scores 100% recall by construction. Run it against an LLM planner to
+score the model's own decisions.
 - A live LLM. The agent loop is tested with the deterministic planner. The real
   providers need a key and network.
 

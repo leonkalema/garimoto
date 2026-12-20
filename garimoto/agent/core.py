@@ -37,6 +37,7 @@ class RunResult:
     workers_run: list[str] = field(default_factory=list)
     verified: bool = False
     stopped_reason: str = ""
+    findings_at_planner_stop: int = -1  # findings the planner found before the floor ran the rest
 
     def summary(self) -> str:
         sev_order = ["critical", "high", "medium", "low", "info"]
@@ -166,6 +167,7 @@ class Agent:
                             self._emit("planner finished, all workers covered")
                             break
                         drain = remaining
+                        self._findings_at_stop = len(self.exploration.findings)
                         reason = "coverage floor: ran remaining workers after planner stopped early"
                         self._emit(
                             f"coverage floor: planner stopped with {len(remaining)} worker(s) unrun; "
@@ -262,6 +264,7 @@ class Agent:
 
     _verified: bool = False
     _was_alive: bool = False
+    _findings_at_stop: int = -1
 
     def _result(self) -> RunResult:
         return RunResult(
@@ -273,4 +276,9 @@ class Agent:
             audit=self.audit,
             coverage=self.coverage,
             verified=self._verified,
+            findings_at_planner_stop=(
+                self._findings_at_stop
+                if self._findings_at_stop >= 0
+                else len(self.exploration.findings)
+            ),
         )
