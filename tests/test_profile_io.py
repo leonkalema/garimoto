@@ -63,3 +63,81 @@ def test_load_custom_profile_and_run(tmp_path: Path):
     # The secret DID is readable unauthenticated in this custom profile.
     titles = [f.title for f in result.exploration.findings]
     assert any("Sensitive data readable without authentication" in t for t in titles)
+
+
+# --- versioned profile spec: parity, validation, secure defaults, separation ---
+
+from garimoto.sim.profiles import ProfileError, PROFILE_SCHEMA_VERSION  # noqa: E402
+
+
+def _advanced_profile():
+    p = default_profile()
+    p.auth_service_present = True
+    p.secure_boot_enforced = False
+    p.anti_rollback_enforced = False
+    p.comm_control_requires_security = True
+    p.io_dids = {0x5001: True, 0x5002: False}
+    p.current_sw_version = 9
+    p.crash_trigger = bytes([0x22, 0xF1, 0x90])
+    return p
+
+
+def test_full_roundtrip_is_lossless():
+    for p in (default_profile(), _advanced_profile()):
+        assert profile_from_dict(profile_to_dict(p, full=True)) == p
+
+
+def test_unknown_field_is_rejected():
+    try:
+        profile_from_dict({"name": "x", "bogus": 1})
+        assert False, "unknown field should raise"
+    except ProfileError as e:
+        assert "bogus" in str(e)
+
+
+def test_permission_keys_are_rejected():
+    for key in ("allow_writes", "allow_flash", "allow_ecu_reset", "dry_run", "bench_confirmed"):
+        try:
+            profile_from_dict({"name": "x", key: True})
+            assert False, f"{key} should be rejected"
+        except ProfileError as e:
+            assert "permission" in str(e).lower()
+
+
+def test_secure_defaults_when_omitted():
+    p = profile_from_dict({"name": "min"})
+    assert p.memory_readable_unauthenticated is False
+    assert p.flash_requires_security is True
+    assert p.comm_control_requires_security is True
+    assert p.secure_boot_enforced is True
+    assert p.anti_rollback_enforced is True
+    assert p.io_dids == {}
+
+
+def test_version_handling():
+    assert profile_from_dict({"name": "x"}).name == "x"  # absent version ok
+    try:
+        profile_from_dict({"name": "x", "version": "99"})
+        assert False
+    except ProfileError as e:
+        assert "version" in str(e).lower()
+
+
+def test_explicit_error_names_the_field():
+    try:
+        profile_from_dict({"security": [{"level": "0x01", "seed": "zz", "algorithm": "x"}]})
+        assert False
+    except ProfileError as e:
+        assert "security[0]" in str(e)
+
+
+def test_loading_a_profile_never_grants_permissions():
+    from garimoto.config import Config
+    cfg = Config.example()
+    cfg.safety.bench_confirmed = False
+    profile_from_dict(profile_to_dict(_advanced_profile(), full=True))
+    # The profile load touched nothing in the safety config.
+    assert cfg.safety.allow_writes is False
+    assert cfg.safety.allow_flash is False
+    assert cfg.safety.allow_ecu_reset is False
+    assert cfg.safety.dry_run is False

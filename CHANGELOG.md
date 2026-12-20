@@ -58,6 +58,11 @@ code, not left to the planner.
   is blocked at the wire before it can reach the ECU, whoever sends it, and
   dry-run blocks them all. Enforcement moved off the honour system and into
   the transport. Locked by tests/test_transport_safety.py.
+- Versioned ECU profile spec (docs/ECU_PROFILE_SPEC.md). JSON and Python have
+  feature parity via `sim-profile --full`, with schema validation, explicit
+  errors, unknown-field rejection, secure defaults, and lossless round-trip. A
+  profile describes ECU behaviour only; it can never grant an execution
+  permission. Locked by tests/test_profile_io.py.
 - Coverage floor. The planner sets order and priority but can never end a scan
   while a registered worker is unrun. Locked by tests/test_coverage_floor.py.
 - Strict planner schema. Off-schema, wrong-typed or out-of-list LLM replies are

@@ -20,6 +20,10 @@ on faith.
   clean result.
 - **Honest evidence wording.** "Evidence integrity: verified" means custody and
   tamper-evidence, not that a finding's conclusion is correct or exploitable.
+- **Versioned ECU profile spec.** Build any virtual ECU from JSON with
+  `sim-profile --full`: JSON/Python parity, schema validation, explicit errors,
+  secure defaults, lossless round-trip. A profile describes behaviour only and
+  can never grant an execution permission. See docs/ECU_PROFILE_SPEC.md.
 - **Planning contract.** docs/PLANNING_CONTRACT.md sets out which rules are
   engine invariants and which are best-effort planner guidance.
 

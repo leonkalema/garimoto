@@ -123,8 +123,9 @@ def _cmd_sim_profile(args) -> int:
     if path.exists() and not args.force:
         print(f"{path} exists. Use --force to overwrite.")
         return 1
-    path.write_text(json.dumps(profile_to_dict(default_profile()), indent=2))
-    print(f"Wrote an editable ECU profile to {path}")
+    path.write_text(json.dumps(profile_to_dict(default_profile(), full=args.full), indent=2))
+    scope = "full" if args.full else "common"
+    print(f"Wrote an editable ECU profile ({scope} fields) to {path}")
     print("Edit it, then point a config's target.profile_path at it to use it as the sim target.")
     return 0
 
@@ -208,6 +209,8 @@ def build_parser() -> argparse.ArgumentParser:
     pp = sub.add_parser("sim-profile", help="write an editable ECU profile JSON")
     pp.add_argument("path", nargs="?", help="where to write the profile")
     pp.add_argument("--force", action="store_true")
+    pp.add_argument("--full", action="store_true",
+                    help="write every field, including secure-boot, rollback, IO and comm")
     pp.set_defaults(func=_cmd_sim_profile)
 
     pj = sub.add_parser("jtag", help="write an OpenOCD JTAG/SWD handoff for a bench probe")

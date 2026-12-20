@@ -85,6 +85,18 @@ Or run the demo script:
 python examples/demo_scan.py
 ```
 
+## Build your own virtual ECU
+
+`sim-profile --full` writes a complete, versioned ECU profile you can edit and
+point a config at. The format has JSON and Python parity, schema validation,
+secure defaults, and one hard rule: a profile describes ECU behaviour and can
+never grant an execution permission. Full spec in
+[docs/ECU_PROFILE_SPEC.md](docs/ECU_PROFILE_SPEC.md).
+
+```bash
+python3 -m garimoto.cli sim-profile --full my-ecu.json
+```
+
 ## Run against a real bench
 
 1. Install the hardware extra:

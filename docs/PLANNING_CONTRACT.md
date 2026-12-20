@@ -15,6 +15,7 @@ gate do not depend on which planner is in use.
 | A run refuses to start until the target is a confirmed bench. | `safety/interlocks.py` (`require_bench`) | `tests/test_safety.py` |
 | Writes, ECU reset and flash are each blocked unless explicitly enabled; `dry_run` blocks all state change. | `safety/interlocks.py` (`SafetyGate`) | `tests/test_safety.py` |
 | A denied-class service id never reaches the wire. The gate is enforced at the transport, not just recorded as a skipped note. | `transport/safety_link.py` | `tests/test_transport_safety.py` |
+| Loading an ECU profile never grants an execution permission; profiles describe behaviour only and permission keys are rejected. | `sim/profiles.py` (`profile_from_dict`) | `tests/test_profile_io.py` |
 | No run ends while a registered worker is unrun. The planner sets order, not when to stop. | `agent/core.py` (`run`, drain block) | `tests/test_coverage_floor.py` |
 | The run halts if the ECU was alive and goes silent. | `agent/core.py` (`_check_liveness`, `_on_ecu_lost`) | `tests/test_watchdog.py` |
 | The run halts on a turn or token budget. | `agent/budget.py` (`BudgetExceeded`) | `tests/test_agent_loop.py` |

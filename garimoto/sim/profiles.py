@@ -189,48 +189,148 @@ def _bytes_repr(b: bytes) -> str:
     return b.hex()
 
 
-def profile_from_dict(d: dict) -> EcuProfile:
-    sessions = tuple(_as_int(s) for s in d.get("sessions", (0x01, 0x02, 0x03)))
-    services = d.get("supported_services")
-    supported = tuple(_as_int(s) for s in services) if services is not None else EcuProfile.supported_services
+PROFILE_SCHEMA_VERSION = "1"
 
-    security = [
-        SecurityLevel(
-            level=_as_int(s["level"]),
-            seed=_as_bytes(s["seed"]),
-            algorithm=s["algorithm"],
-            required_session=_as_int(s.get("required_session", 0x03)),
-            requires_prior_level=(_as_int(s["requires_prior_level"]) if s.get("requires_prior_level") is not None else None),
-        )
-        for s in d.get("security", [])
-    ]
+
+class ProfileError(ValueError):
+    # A profile could not be loaded: bad shape, unknown field, or wrong version.
+    pass
+
+
+# Secure defaults: a weakness flag omitted from a profile takes the SAFE value,
+# so you never create a weak ECU by forgetting a field. Opt into a weakness.
+_SECURE_FLAG_DEFAULTS = {
+    "memory_readable_unauthenticated": False,
+    "flash_requires_security": True,
+    "comm_control_requires_security": True,
+    "secure_boot_enforced": True,
+    "anti_rollback_enforced": True,
+    "auth_service_present": False,
+}
+
+# Keys that are execution permissions. They belong in the config's safety
+# section and must never appear in an ECU profile. Loading a profile describes
+# ECU behaviour; it never grants permission to act on real hardware.
+_PERMISSION_KEYS = {"allow_writes", "allow_flash", "allow_ecu_reset", "dry_run", "bench_confirmed"}
+
+_TOP_LEVEL_KEYS = {
+    "version", "name", "sessions", "supported_services", "security", "dids",
+    "routines", "dtcs", "crash_trigger", "io_dids", "current_sw_version",
+} | set(_SECURE_FLAG_DEFAULTS)
+
+_SECURITY_KEYS = {"level", "seed", "algorithm", "required_session", "requires_prior_level"}
+_DID_KEYS = {"value", "readable_in", "writable_in", "write_requires_security", "sensitive"}
+_ROUTINE_KEYS = {"required_session", "requires_security", "effect"}
+
+
+def profile_from_dict(d: dict) -> EcuProfile:
+    if not isinstance(d, dict):
+        raise ProfileError("profile must be a JSON object")
+
+    version = str(d.get("version", PROFILE_SCHEMA_VERSION))
+    if version not in ("1", "1.0"):
+        raise ProfileError(f"unsupported profile version {version!r}; this build supports version 1")
+
+    for k in d:
+        if k in _PERMISSION_KEYS:
+            raise ProfileError(
+                f"{k!r} is an execution permission, not an ECU property. "
+                "Set it in the config's safety section, never in a profile."
+            )
+        if k not in _TOP_LEVEL_KEYS:
+            raise ProfileError(f"unknown field {k!r} in profile; allowed fields: {sorted(_TOP_LEVEL_KEYS)}")
+
+    try:
+        sessions = tuple(_as_int(s) for s in d.get("sessions", (0x01, 0x02, 0x03)))
+    except Exception as e:
+        raise ProfileError(f"sessions: {e}")
+
+    services = d.get("supported_services")
+    try:
+        supported = tuple(_as_int(s) for s in services) if services is not None else EcuProfile.supported_services
+    except Exception as e:
+        raise ProfileError(f"supported_services: {e}")
+
+    security = []
+    for i, sdef in enumerate(d.get("security", [])):
+        if not isinstance(sdef, dict):
+            raise ProfileError(f"security[{i}] must be an object")
+        bad = set(sdef) - _SECURITY_KEYS
+        if bad:
+            raise ProfileError(f"security[{i}]: unknown field(s) {sorted(bad)}")
+        for req in ("level", "seed", "algorithm"):
+            if req not in sdef:
+                raise ProfileError(f"security[{i}]: missing required field {req!r}")
+        try:
+            security.append(SecurityLevel(
+                level=_as_int(sdef["level"]),
+                seed=_as_bytes(sdef["seed"]),
+                algorithm=str(sdef["algorithm"]),
+                required_session=_as_int(sdef.get("required_session", 0x03)),
+                requires_prior_level=(_as_int(sdef["requires_prior_level"])
+                                      if sdef.get("requires_prior_level") is not None else None),
+            ))
+        except ProfileError:
+            raise
+        except Exception as e:
+            raise ProfileError(f"security[{i}]: {e}")
 
     dids = {}
     for key, v in d.get("dids", {}).items():
-        did = _as_int(key)
-        dids[did] = Did(
-            did=did,
-            value=_as_bytes(v["value"]),
-            readable_in=tuple(_as_int(x) for x in v.get("readable_in", (0x01, 0x03))),
-            writable_in=tuple(_as_int(x) for x in v.get("writable_in", ())),
-            write_requires_security=bool(v.get("write_requires_security", True)),
-            sensitive=bool(v.get("sensitive", False)),
-        )
+        if not isinstance(v, dict):
+            raise ProfileError(f"did {key}: must be an object")
+        bad = set(v) - _DID_KEYS
+        if bad:
+            raise ProfileError(f"did {key}: unknown field(s) {sorted(bad)}")
+        if "value" not in v:
+            raise ProfileError(f"did {key}: missing required field 'value'")
+        try:
+            did = _as_int(key)
+            dids[did] = Did(
+                did=did,
+                value=_as_bytes(v["value"]),
+                readable_in=tuple(_as_int(x) for x in v.get("readable_in", (0x01, 0x03))),
+                writable_in=tuple(_as_int(x) for x in v.get("writable_in", ())),
+                write_requires_security=bool(v.get("write_requires_security", True)),
+                sensitive=bool(v.get("sensitive", False)),
+            )
+        except ProfileError:
+            raise
+        except Exception as e:
+            raise ProfileError(f"did {key}: {e}")
 
     routines = {}
     for key, v in d.get("routines", {}).items():
-        rid = _as_int(key)
-        routines[rid] = Routine(
-            routine_id=rid,
-            required_session=_as_int(v.get("required_session", 0x03)),
-            requires_security=bool(v.get("requires_security", True)),
-            effect=v.get("effect", "benign"),
-        )
+        if not isinstance(v, dict):
+            raise ProfileError(f"routine {key}: must be an object")
+        bad = set(v) - _ROUTINE_KEYS
+        if bad:
+            raise ProfileError(f"routine {key}: unknown field(s) {sorted(bad)}")
+        try:
+            rid = _as_int(key)
+            routines[rid] = Routine(
+                routine_id=rid,
+                required_session=_as_int(v.get("required_session", 0x03)),
+                requires_security=bool(v.get("requires_security", True)),
+                effect=str(v.get("effect", "benign")),
+            )
+        except Exception as e:
+            raise ProfileError(f"routine {key}: {e}")
 
-    dtcs = [(_as_int(dtc), _as_int(status)) for dtc, status in d.get("dtcs", [])]
+    try:
+        dtcs = [(_as_int(dtc), _as_int(status)) for dtc, status in d.get("dtcs", [])]
+    except Exception as e:
+        raise ProfileError(f"dtcs: {e}")
+
+    io_dids = {}
+    for key, req in d.get("io_dids", {}).items():
+        try:
+            io_dids[_as_int(key)] = bool(req)
+        except Exception as e:
+            raise ProfileError(f"io_dids {key}: {e}")
 
     prof = EcuProfile(
-        name=d.get("name", "BenchECU"),
+        name=str(d.get("name", "BenchECU")),
         sessions=sessions,
         security=security,
         dids=dids,
@@ -238,31 +338,46 @@ def profile_from_dict(d: dict) -> EcuProfile:
         dtcs=dtcs,
         supported_services=supported,
     )
-    if "memory_readable_unauthenticated" in d:
-        prof.memory_readable_unauthenticated = bool(d["memory_readable_unauthenticated"])
-    if "flash_requires_security" in d:
-        prof.flash_requires_security = bool(d["flash_requires_security"])
+    # Secure defaults for every weakness flag: absent means the safe value.
+    for flag, secure in _SECURE_FLAG_DEFAULTS.items():
+        setattr(prof, flag, bool(d.get(flag, secure)))
+    # No open actuators unless the profile declares them.
+    prof.io_dids = io_dids
+    if "current_sw_version" in d:
+        try:
+            prof.current_sw_version = _as_int(d["current_sw_version"])
+        except Exception as e:
+            raise ProfileError(f"current_sw_version: {e}")
     if d.get("crash_trigger"):
-        prof.crash_trigger = _as_bytes(d["crash_trigger"])
+        try:
+            prof.crash_trigger = _as_bytes(d["crash_trigger"])
+        except Exception as e:
+            raise ProfileError(f"crash_trigger: {e}")
     return prof
 
 
-def profile_to_dict(p: EcuProfile) -> dict:
-    return {
+def profile_to_dict(p: EcuProfile, full: bool = False) -> dict:
+    # full=True writes every field, for exact round-trip and JSON/Python parity.
+    security = []
+    for s in p.security:
+        entry = {
+            "level": f"0x{s.level:02X}",
+            "seed": _bytes_repr(s.seed),
+            "algorithm": s.algorithm,
+            "required_session": f"0x{s.required_session:02X}",
+        }
+        if s.requires_prior_level is not None:
+            entry["requires_prior_level"] = f"0x{s.requires_prior_level:02X}"
+        security.append(entry)
+
+    d = {
+        "version": PROFILE_SCHEMA_VERSION,
         "name": p.name,
         "sessions": [f"0x{s:02X}" for s in p.sessions],
         "supported_services": [f"0x{s:02X}" for s in p.supported_services],
         "memory_readable_unauthenticated": p.memory_readable_unauthenticated,
         "flash_requires_security": p.flash_requires_security,
-        "security": [
-            {
-                "level": f"0x{s.level:02X}",
-                "seed": _bytes_repr(s.seed),
-                "algorithm": s.algorithm,
-                "required_session": f"0x{s.required_session:02X}",
-            }
-            for s in p.security
-        ],
+        "security": security,
         "dids": {
             f"0x{did:04X}": {
                 "value": _bytes_repr(e.value),
@@ -283,6 +398,16 @@ def profile_to_dict(p: EcuProfile) -> dict:
         },
         "dtcs": [[f"0x{dtc:06X}", status] for dtc, status in p.dtcs],
     }
+    if p.crash_trigger:
+        d["crash_trigger"] = _bytes_repr(p.crash_trigger)
+    if full:
+        d["auth_service_present"] = p.auth_service_present
+        d["comm_control_requires_security"] = p.comm_control_requires_security
+        d["secure_boot_enforced"] = p.secure_boot_enforced
+        d["anti_rollback_enforced"] = p.anti_rollback_enforced
+        d["current_sw_version"] = p.current_sw_version
+        d["io_dids"] = {f"0x{k:04X}": v for k, v in p.io_dids.items()}
+    return d
 
 
 def profile_from_file(path) -> EcuProfile:
