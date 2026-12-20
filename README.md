@@ -49,6 +49,10 @@ and DoIP. It brings diagnostic testing, evidence-backed findings and ISO/SAE
 > unauthorized scan can break the law. First runs go against a bench ECU or the
 > built-in virtual ECU, never a live vehicle.
 
+Before you run it, read the **[Responsible Use Policy](RESPONSIBLE_USE.md)**. For
+reporting a problem in GariMoto, or handling a finding you produce with it, see
+**[SECURITY.md](SECURITY.md)**.
+
 ## What it does
 
 GariMoto runs a planner-worker loop against one ECU. The planner picks the next
