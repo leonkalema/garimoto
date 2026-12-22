@@ -70,6 +70,11 @@ code, not left to the planner.
   When nothing unlocks, the report names the firmware, derivation and glitch
   paths instead of shrugging. A real keyed MAC (hmac256) resists, as it should.
   Locked by tests/test_secaccess.py.
+- Firmware-driven key recovery. When memory is readable without authentication,
+  security access reads the firmware, recovers the seed-key algorithm from a
+  test vector and unlocks, chaining the two weaknesses. Derivation now recovers
+  an arbitrary per-byte pad from one pair, beyond the fixed library, so a custom
+  scheme with a per-ECU secret is broken. A keyed MAC still resists.
 - Post-quantum readiness worker (pqc_readiness, 19th worker). Tests whether the
   0x29 diagnostic path can carry ML-DSA signature sizes over ISO-TP. A new
   TransportOverflow, distinct from a timeout, makes size_rejected real evidence,

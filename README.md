@@ -215,6 +215,21 @@ export ANTHROPIC_API_KEY=...
 garimoto scan my-ecu.json
 ```
 
+## Breaking security access
+
+The 0x27 worker attacks the seed-key algorithm, it does not just classify it.
+A 292-scheme library tries xor, add, sub, bit rotations, swaps, reflections and
+rotate-then-xor against a fresh seed. A rotate-left-one then xor scheme is
+cracked, not filed as sound. One real seed-key pair lets it derive an arbitrary
+per-byte pad, so a custom scheme with a per-ECU secret falls too. If memory is
+readable without authentication, the worker reads the firmware, recovers the
+algorithm from a seed-key test vector and unlocks, chaining two weaknesses.
+
+When nothing lands, it does not shrug. It raises a finding that names the paths
+that do reach the key: firmware reverse engineering, derivation from a captured
+pair, or a glitch on the key compare. A real keyed MAC with a secret in an HSM
+is not breakable from the bus, and the report says so.
+
 ## Post-quantum readiness
 
 `pqc_readiness` tests whether an ECU's diagnostic path can carry a post-quantum

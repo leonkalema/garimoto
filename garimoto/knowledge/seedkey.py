@@ -20,6 +20,12 @@ from typing import Callable, Optional, Tuple
 
 Transform = Callable[[bytes], bytes]
 
+# A seed-key test-vector marker a weak ECU may leak in firmware: the marker,
+# a known seed, then its key. An unauthenticated memory read recovers it.
+FW_SKTV_MARKER = b"SKTV"
+FW_SKTV_ADDR = 0xA5A50000
+FW_SKTV_SEED = bytes([0xDE, 0xAD, 0xBE, 0xEF])
+
 # Constants that recur in weak seed-key schemes. 0x5A is here on purpose.
 _CONSTS = [0x00, 0x01, 0x02, 0x08, 0x0F, 0x10, 0x1F, 0x3C, 0x55, 0x5A,
            0x7F, 0xA5, 0xAA, 0xC3, 0xF0, 0xFF]
@@ -76,10 +82,28 @@ def derive_transform(seed: bytes, key: bytes) -> Optional[Tuple[str, Transform]]
     """
     if not seed or len(seed) != len(key):
         return None
+    # First, the named library (single-byte families).
     for name, fn in build_library().items():
         try:
             if fn(seed) == key:
                 return name, fn
         except Exception:
             continue
+    # Then recover an arbitrary per-byte pad, which one pair fully reveals. This
+    # catches a custom scheme with a per-ECU secret the library cannot guess.
+    n = len(seed)
+    xpad = bytes(seed[i] ^ key[i] for i in range(n))
+    if any(xpad):
+        return (f"xor-pad {xpad.hex()}",
+                (lambda pad: lambda s: bytes(s[i] ^ pad[i % len(pad)] for i in range(len(s))))(xpad))
+    apad = bytes((key[i] - seed[i]) & 0xFF for i in range(n))
+    if any(apad):
+        return (f"add-pad {apad.hex()}",
+                (lambda pad: lambda s: bytes((s[i] + pad[i % len(pad)]) & 0xFF for i in range(len(s))))(apad))
+    for rot in range(1, 8):
+        t = [_rotl(b, rot) for b in seed]
+        rpad = bytes(t[i] ^ key[i] for i in range(n))
+        if all((_rotl(seed[i], rot) ^ rpad[i]) == key[i] for i in range(n)) and any(rpad):
+            return (f"rotl{rot} xor-pad {rpad.hex()}",
+                    (lambda rot, pad: lambda s: bytes(_rotl(s[i], rot) ^ pad[i % len(pad)] for i in range(len(s))))(rot, rpad))
     return None

@@ -9,6 +9,8 @@ so the agent has something real to find.
 
 from __future__ import annotations
 
+from ..knowledge.seedkey import FW_SKTV_MARKER, FW_SKTV_ADDR, FW_SKTV_SEED
+
 from dataclasses import dataclass, field
 
 
@@ -87,6 +89,9 @@ class EcuProfile:
 # and version without real crypto. A real ECU and real images do not use this.
 SIM_FW_SIG_VALID = 0xA5
 
+# A per-ECU secret pad used by the "xor_secret" weak algorithm.
+_SECACCESS_SECRET = bytes([0x9C, 0x3B, 0xE7, 0x41])
+
 
 def sim_firmware_image(sig_valid: bool, version: int, payload: bytes = b"\x00\x00\x00\x00") -> bytes:
     """Build a sim firmware image: [sig marker][version hi][version lo][payload]."""
@@ -159,6 +164,10 @@ def key_for_seed(algorithm: str, seed: bytes) -> bytes | None:
         # Rotate each byte left by one bit, then xor 0x5A. A weak scheme: it
         # lives in the attack library, so the tool can and should crack it.
         return bytes((((b << 1) | (b >> 7)) & 0xFF) ^ 0x5A for b in seed)
+    if algorithm == "xor_secret":
+        # Seed xored with a per-ECU secret pad. The blind library cannot guess
+        # the pad, but one recovered seed-key pair reveals it. Weak, not sound.
+        return bytes(seed[i] ^ _SECACCESS_SECRET[i % len(_SECACCESS_SECRET)] for i in range(len(seed)))
     if algorithm == "hmac256":
         # A real keyed MAC with a secret the attacker does not have. High
         # entropy, no linear relation across pairs. Not derivable from the bus.

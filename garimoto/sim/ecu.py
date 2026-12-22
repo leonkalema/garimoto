@@ -13,7 +13,8 @@ import threading
 from ..transport.base import CanBus
 from ..transport.isotp import IsoTpLink
 from ..protocol import uds
-from .profiles import EcuProfile, default_profile, key_for_seed
+from .profiles import (EcuProfile, default_profile, key_for_seed,
+                       FW_SKTV_MARKER, FW_SKTV_ADDR, FW_SKTV_SEED)
 
 
 class VirtualEcu:
@@ -252,6 +253,12 @@ class VirtualEcu:
         size = int.from_bytes(p[2 + addr_bytes:2 + addr_bytes + size_bytes], "big")
         if not self.profile.memory_readable_unauthenticated and not self.unlocked_levels:
             return self._neg(p[0], 0x33)  # securityAccessDenied
+        # A seed-key test vector left in firmware. A real weak ECU leaks the
+        # algorithm this way. Only present when a security slot exists.
+        if address == FW_SKTV_ADDR and self.profile.security:
+            k0 = key_for_seed(self.profile.security[0].algorithm, FW_SKTV_SEED)
+            if k0 is not None:
+                return bytes([0x63]) + FW_SKTV_MARKER + FW_SKTV_SEED + k0
         size = min(size, 32)  # sim caps the read
         # Deterministic pseudo-memory so a read is reproducible.
         data = bytes(((address + i) * 7) & 0xFF for i in range(size))

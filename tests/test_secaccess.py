@@ -30,8 +30,13 @@ def test_derive_recovers_oem2_from_one_pair():
 
 def test_hmac256_resists_library_and_derivation():
     h = key_for_seed("hmac256", SEED)
+    # Not in the blind library.
     assert not any(f(SEED) == h for f in build_library().values())
-    assert derive_transform(SEED, h) is None
+    # One pair yields a candidate pad, but a keyed MAC does not generalize: the
+    # candidate fails on a different seed. That is what makes it sound.
+    got = derive_transform(SEED, h)
+    other = bytes([0x11, 0x22, 0x33, 0x44])
+    assert got is None or got[1](other) != key_for_seed("hmac256", other)
 
 
 def _run(profile):
@@ -56,4 +61,52 @@ def test_strong_ecu_names_the_attack_path():
         lvl.algorithm = "hmac256"
     titles = _run(p)
     assert not any("Guessable security access algorithm" in t for t in titles)
+    assert any("resisted protocol attacks" in t for t in titles)
+
+
+def test_derive_recovers_arbitrary_xor_pad():
+    seed = bytes([0xDE, 0xAD, 0xBE, 0xEF])
+    key = key_for_seed("xor_secret", seed)
+    got = derive_transform(seed, key)
+    assert got is not None and got[0].startswith("xor-pad")
+    # the recovered transform generalizes to a different seed
+    other = bytes([1, 2, 3, 4])
+    assert got[1](other) == key_for_seed("xor_secret", other)
+
+
+def _run_profile(p):
+    cfg = Config.example()
+    cfg.safety.bench_confirmed = True
+    cfg.budget.probe_timeout_sec = 0.05
+    sim = SimHarness(tx_id=cfg.target.tx_id, rx_id=cfg.target.rx_id, profile=p)
+    try:
+        return [f.title for f in Agent(cfg, sim.tester_link, can_bus=sim.can_bus).run().exploration.findings]
+    finally:
+        sim.close()
+
+
+def test_firmware_recovery_unlocks_custom_algorithm():
+    p = default_profile()
+    p.security[0].algorithm = "xor_secret"      # blind library cannot guess it
+    p.memory_readable_unauthenticated = True     # but firmware is readable
+    titles = _run_profile(p)
+    assert any("recovered from unauthenticated firmware read" in t for t in titles)
+
+
+def test_firmware_recovery_needs_unauthenticated_read():
+    p = default_profile()
+    p.security[0].algorithm = "xor_secret"
+    p.memory_readable_unauthenticated = False     # no read weakness, no chain
+    titles = _run_profile(p)
+    assert not any("recovered from unauthenticated firmware read" in t for t in titles)
+
+
+def test_keyed_mac_resists_even_with_readable_firmware():
+    p = default_profile()
+    for lvl in p.security:
+        lvl.algorithm = "hmac256"
+    p.memory_readable_unauthenticated = True       # readable, but the MAC secret is not in the vector
+    titles = _run_profile(p)
+    assert not any("Guessable security access algorithm" in t for t in titles)
+    assert not any("recovered from unauthenticated firmware read" in t for t in titles)
     assert any("resisted protocol attacks" in t for t in titles)
