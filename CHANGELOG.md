@@ -70,6 +70,10 @@ code, not left to the planner.
   When nothing unlocks, the report names the firmware, derivation and glitch
   paths instead of shrugging. A real keyed MAC (hmac256) resists, as it should.
   Locked by tests/test_secaccess.py.
+- Security-access lockout modelled in the virtual ECU (secaccess_max_attempts):
+  after N bad keys a level locks and answers with requiredTimeDelayNotExpired
+  until a reset. The worker's lockout handling now stops on it, tested end to
+  end, so the attack does not hammer a real ECU into a brick.
 - Bounded brute force. When the key space fits the configured budget, a short key
   or constant seed is walked outright. A space larger than the budget is not
   attempted, and the report says so rather than implying a partial search found

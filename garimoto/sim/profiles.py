@@ -83,6 +83,10 @@ class EcuProfile:
     # isotp_extended True means the receiver understands 32-bit extended length.
     max_isotp_rx: int | None = None
     isotp_extended: bool = True
+    # Security-access lockout: fail this many key attempts and the level locks,
+    # answering further seed and key requests with requiredTimeDelayNotExpired
+    # until a reset. None means no lockout is modelled.
+    secaccess_max_attempts: int | None = None
 
 
 # Sim-only firmware convention, so the virtual ECU can model signature validity
@@ -235,7 +239,7 @@ _PERMISSION_KEYS = {"allow_writes", "allow_flash", "allow_ecu_reset", "dry_run",
 _TOP_LEVEL_KEYS = {
     "version", "name", "sessions", "supported_services", "security", "dids",
     "routines", "dtcs", "crash_trigger", "io_dids", "current_sw_version",
-    "max_isotp_rx",
+    "max_isotp_rx", "secaccess_max_attempts",
 } | set(_SECURE_FLAG_DEFAULTS)
 
 _SECURITY_KEYS = {"level", "seed", "algorithm", "required_session", "requires_prior_level"}
@@ -373,6 +377,11 @@ def profile_from_dict(d: dict) -> EcuProfile:
             prof.max_isotp_rx = _as_int(d["max_isotp_rx"])
         except Exception as e:
             raise ProfileError(f"max_isotp_rx: {e}")
+    if d.get("secaccess_max_attempts") is not None:
+        try:
+            prof.secaccess_max_attempts = _as_int(d["secaccess_max_attempts"])
+        except Exception as e:
+            raise ProfileError(f"secaccess_max_attempts: {e}")
     if d.get("crash_trigger"):
         try:
             prof.crash_trigger = _as_bytes(d["crash_trigger"])
@@ -434,6 +443,7 @@ def profile_to_dict(p: EcuProfile, full: bool = False) -> dict:
         d["io_dids"] = {f"0x{k:04X}": v for k, v in p.io_dids.items()}
         d["isotp_extended"] = p.isotp_extended
         d["max_isotp_rx"] = p.max_isotp_rx
+        d["secaccess_max_attempts"] = p.secaccess_max_attempts
     return d
 
 

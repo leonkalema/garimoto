@@ -148,3 +148,22 @@ def test_brute_disabled_by_default():
     p.security[0].algorithm = "xor_secret"
     titles = _run_budget(p, 0)                          # no budget, no brute
     assert not any("found by brute force" in t for t in titles)
+
+
+def test_lockout_stops_the_attack():
+    p = default_profile()
+    for lvl in p.security:
+        lvl.algorithm = "hmac256"              # never unlocks, every key fails
+    p.memory_readable_unauthenticated = False
+    p.secaccess_max_attempts = 3               # lock after three bad keys
+    cfg = Config.example()
+    cfg.safety.bench_confirmed = True
+    cfg.budget.probe_timeout_sec = 0.05
+    sim = SimHarness(tx_id=cfg.target.tx_id, rx_id=cfg.target.rx_id, profile=p)
+    try:
+        res = Agent(cfg, sim.tester_link, can_bus=sim.can_bus).run()
+    finally:
+        sim.close()
+    facts = [n.text for n in res.exploration.nodes.values() if n.kind == "fact"]
+    assert any("locked" in f.lower() for f in facts)
+    assert not any("Guessable" in f.title for f in res.exploration.findings)

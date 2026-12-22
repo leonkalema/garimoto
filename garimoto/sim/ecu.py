@@ -40,6 +40,8 @@ class VirtualEcu:
         self._crashed = False
         self._download_active = False
         self._xfer_buf = bytearray()
+        self._sec_fail: dict = {}      # failed key attempts per level
+        self._sec_locked: set = set()  # levels locked out until reset
 
     # ---------- lifecycle ----------
 
@@ -119,6 +121,8 @@ class VirtualEcu:
 
     def _h_reset(self, p: bytes) -> bytes:
         self.reset_count += 1
+        self._sec_fail.clear()
+        self._sec_locked.clear()
         self.session = uds.SESSION_DEFAULT
         self.unlocked_levels.clear()
         return bytes([0x51, p[1] if len(p) > 1 else 0x01])
@@ -142,6 +146,8 @@ class VirtualEcu:
             return self._neg(p[0], 0x7F)  # serviceNotSupportedInActiveSession
 
         if is_seed_request:
+            if level in self._sec_locked:
+                return self._neg(p[0], 0x37)  # requiredTimeDelayNotExpired
             if level in self.unlocked_levels:
                 # Already unlocked: seed of zeros.
                 return bytes([0x67, sub]) + bytes(len(slot.seed))
@@ -149,18 +155,24 @@ class VirtualEcu:
             return bytes([0x67, sub]) + slot.seed
 
         # Key submission.
+        if level in self._sec_locked:
+            return self._neg(p[0], 0x37)  # requiredTimeDelayNotExpired
         seed = self._pending_seed.get(level)
         if seed is None:
             return self._neg(p[0], 0x24)  # requestSequenceError
         supplied = bytes(p[2:])
         expected = key_for_seed(slot.algorithm, seed)
-        if expected is None:
-            # Proprietary slot: sim never accepts a guessed key.
-            return self._neg(p[0], 0x35)  # invalidKey
-        if supplied == expected:
+        if expected is not None and supplied == expected:
             self.unlocked_levels.add(level)
             self._pending_seed.pop(level, None)
+            self._sec_fail[level] = 0
             return bytes([0x67, sub])
+        # Wrong key (or a slot the sim never unlocks): count it toward lockout.
+        self._sec_fail[level] = self._sec_fail.get(level, 0) + 1
+        maxa = self.profile.secaccess_max_attempts
+        if maxa is not None and self._sec_fail[level] >= maxa:
+            self._sec_locked.add(level)
+            return self._neg(p[0], 0x36)  # exceedNumberOfAttempts
         return self._neg(p[0], 0x35)  # invalidKey
 
     def _h_authentication(self, p: bytes) -> bytes:
