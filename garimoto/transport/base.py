@@ -47,6 +47,11 @@ class TransportBlocked(TransportError):
     """The safety gate refused to put this payload on the wire."""
 
 
+class TransportOverflow(TransportError):
+    """The receiver refused the message size with a flow-control overflow.
+    Distinct from a timeout: this is positive evidence of a size limit."""
+
+
 class CanBus(Protocol):
     """A raw CAN bus. Implementations: VirtualBus, SocketCanBus."""
 

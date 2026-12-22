@@ -90,6 +90,8 @@ class ExplorationGraph:
         self.goal = ExplorationNode(kind="goal", text=goal_text)
         self.nodes: dict[str, ExplorationNode] = {self.goal.id: self.goal}
         self.findings: list[Finding] = []
+        # Structured side output a worker can attach for the report, by key.
+        self.extras: dict = {}
 
     def add_intent(self, text: str, parent: str | None = None, **attrs) -> ExplorationNode:
         node = ExplorationNode(

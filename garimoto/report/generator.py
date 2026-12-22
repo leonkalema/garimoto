@@ -96,6 +96,7 @@ def _result_dict(result: RunResult) -> dict:
         "assets": result.assets.to_dict()["assets"],
         "evidence": result.evidence.to_dict()["evidence"],
         "coverage": result.coverage.to_dict(),
+        "pqc": result.exploration.extras.get("pqc_readiness"),
     }
 
 
@@ -159,6 +160,43 @@ def _html(result: RunResult, data: dict) -> str:
         f'<div class="cgrid">{"".join(tiles)}</div>' if tiles
         else '<p class="empty">No coverage recorded.</p>'
     )
+
+    pqc = data.get("pqc")
+    pqc_html = ""
+    if pqc and pqc.get("rows"):
+        dot_green = "\U0001F7E2"
+        dot_red = "\U0001F534"
+        dot_grey = "\u26AA"
+        prow_list = []
+        for r in pqc["rows"]:
+            if r["transport"] == "delivered":
+                mark = dot_green
+            elif r["transport"] == "size_rejected":
+                mark = dot_red
+            else:
+                mark = dot_grey
+            code = html.escape(r["response_code"] or "--")
+            prow_list.append(
+                "<tr><td>" + html.escape(r["profile"]) + "</td>"
+                "<td class=\"num\">" + str(r["signature_bytes"]) + "</td>"
+                "<td class=\"num\">" + str(r["message_bytes"]) + "</td>"
+                "<td>" + html.escape(r["length_format"]) + "</td>"
+                "<td>" + mark + " " + html.escape(r["transport"]) + "</td>"
+                "<td class=\"mono\">" + code + "</td></tr>"
+            )
+        prows = "".join(prow_list)
+        header = (
+            html.escape(pqc.get("service", "")) + " over " + html.escape(pqc.get("transport", ""))
+            + " &middot; largest delivered " + str(pqc.get("largest_delivered_bytes", 0)) + " bytes"
+            + " &middot; verification " + html.escape(pqc.get("verification", "not_assessed"))
+        )
+        pqc_html = (
+            "<h2>Post-Quantum Readiness</h2>"
+            "<div style=\"color:var(--dim);font-size:13px;margin:-6px 0 8px\">" + header + "</div>"
+            "<table class=\"pqc\"><thead><tr><th>Profile</th><th>Signature B</th>"
+            "<th>Message B</th><th>Length</th><th>Transport</th><th>Code</th></tr></thead>"
+            "<tbody>" + prows + "</tbody></table>"
+        )
 
     # Assets as tagged mono rows.
     assets_html = "".join(
@@ -243,6 +281,11 @@ def _html(result: RunResult, data: dict) -> str:
   .kv .v {{ color: var(--ink); font-size: 12px; word-break: break-word; }}
   .mono {{ font-family: var(--mono); }}
 
+  table.pqc{{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 14px}}
+  table.pqc th{{text-align:left;color:var(--faint);font-weight:600;border-bottom:1px solid var(--line,#222);padding:4px 8px}}
+  table.pqc td{{padding:4px 8px;border-bottom:1px solid var(--line,#1a1a1a)}}
+  table.pqc td.num{{text-align:right;font-variant-numeric:tabular-nums}}
+  table.pqc td.mono{{font-family:monospace}}
   /* coverage grid */
   .cgrid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }}
   .ctile {{ background: var(--panel); padding: 12px; }}
@@ -288,6 +331,8 @@ def _html(result: RunResult, data: dict) -> str:
 
   <h2>Findings</h2>
   {findings_html}
+
+  {pqc_html}
 
   <h2>Coverage Matrix</h2>
   {coverage_html}

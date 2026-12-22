@@ -77,6 +77,10 @@ class EcuProfile:
     # version is older than what it runs.
     anti_rollback_enforced: bool = True
     current_sw_version: int = 5
+    # ISO-TP receiver model. max_isotp_rx None means no limit (PQC-ready).
+    # isotp_extended True means the receiver understands 32-bit extended length.
+    max_isotp_rx: int | None = None
+    isotp_extended: bool = True
 
 
 # Sim-only firmware convention, so the virtual ECU can model signature validity
@@ -206,6 +210,7 @@ _SECURE_FLAG_DEFAULTS = {
     "secure_boot_enforced": True,
     "anti_rollback_enforced": True,
     "auth_service_present": False,
+    "isotp_extended": True,
 }
 
 # Keys that are execution permissions. They belong in the config's safety
@@ -216,6 +221,7 @@ _PERMISSION_KEYS = {"allow_writes", "allow_flash", "allow_ecu_reset", "dry_run",
 _TOP_LEVEL_KEYS = {
     "version", "name", "sessions", "supported_services", "security", "dids",
     "routines", "dtcs", "crash_trigger", "io_dids", "current_sw_version",
+    "max_isotp_rx",
 } | set(_SECURE_FLAG_DEFAULTS)
 
 _SECURITY_KEYS = {"level", "seed", "algorithm", "required_session", "requires_prior_level"}
@@ -348,6 +354,11 @@ def profile_from_dict(d: dict) -> EcuProfile:
             prof.current_sw_version = _as_int(d["current_sw_version"])
         except Exception as e:
             raise ProfileError(f"current_sw_version: {e}")
+    if d.get("max_isotp_rx") is not None:
+        try:
+            prof.max_isotp_rx = _as_int(d["max_isotp_rx"])
+        except Exception as e:
+            raise ProfileError(f"max_isotp_rx: {e}")
     if d.get("crash_trigger"):
         try:
             prof.crash_trigger = _as_bytes(d["crash_trigger"])
@@ -407,6 +418,8 @@ def profile_to_dict(p: EcuProfile, full: bool = False) -> dict:
         d["anti_rollback_enforced"] = p.anti_rollback_enforced
         d["current_sw_version"] = p.current_sw_version
         d["io_dids"] = {f"0x{k:04X}": v for k, v in p.io_dids.items()}
+        d["isotp_extended"] = p.isotp_extended
+        d["max_isotp_rx"] = p.max_isotp_rx
     return d
 
 

@@ -27,6 +27,7 @@ DEFAULT_PIPELINE = [
     "session_escalation",
     "security_access",
     "auth_probe",
+    "pqc_readiness",
     "did_enumeration",
     "io_control",
     "comm_control",

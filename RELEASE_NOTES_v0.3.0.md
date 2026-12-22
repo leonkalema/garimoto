@@ -24,6 +24,10 @@ on faith.
   `sim-profile --full`: JSON/Python parity, schema validation, explicit errors,
   secure defaults, lossless round-trip. A profile describes behaviour only and
   can never grant an execution permission. See docs/ECU_PROFILE_SPEC.md.
+- **Post-quantum readiness.** A 19th worker tests whether the 0x29 diagnostic
+  path can carry ML-DSA signature sizes over ISO-TP, with a real overflow signal
+  so a timeout is never read as a size limit. Carrying capacity only, not crypto.
+  See docs/PQC_READINESS.md.
 - **Planning contract.** docs/PLANNING_CONTRACT.md sets out which rules are
   engine invariants and which are best-effort planner guidance.
 

@@ -21,5 +21,6 @@ from . import transfer    # noqa: F401
 from . import secureboot  # noqa: F401
 from . import routine     # noqa: F401
 from . import fuzz        # noqa: F401
+from . import pqc         # noqa: F401
 
 __all__ = ["Worker", "WorkerContext", "register", "registry", "get_worker"]

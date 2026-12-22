@@ -26,8 +26,10 @@ class VirtualEcu:
         profile: EcuProfile | None = None,
     ) -> None:
         # The ECU sends on tx_id (the tester's rx) and listens on rx_id.
-        self.link = IsoTpLink(bus, tx_id=tx_id, rx_id=rx_id)
         self.profile = profile or default_profile()
+        self.link = IsoTpLink(bus, tx_id=tx_id, rx_id=rx_id,
+                              max_rx_len=self.profile.max_isotp_rx,
+                              support_extended=self.profile.isotp_extended)
         self.session = uds.SESSION_DEFAULT
         self.unlocked_levels: set[int] = set()
         self._pending_seed: dict[int, bytes] = {}

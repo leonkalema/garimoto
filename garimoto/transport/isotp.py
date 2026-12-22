@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import time
 
-from .base import CanBus, CanFrame, DiagLink, TransportTimeout
+from .base import CanBus, CanFrame, DiagLink, TransportTimeout, TransportOverflow
 
 # Flow status values
 FS_CONTINUE = 0x0
@@ -54,6 +54,8 @@ class IsoTpLink(DiagLink):
         block_size: int = 0,
         stmin: int = 0,
         honor_stmin: bool = True,
+        max_rx_len: int | None = None,
+        support_extended: bool = True,
     ) -> None:
         self.bus = bus
         self.tx_id = tx_id
@@ -65,6 +67,10 @@ class IsoTpLink(DiagLink):
         self.rx_stmin = stmin
         self.honor_stmin = honor_stmin
         self.frame_cap = 64 if is_fd else 8
+        # Receiver model: the largest message this side will reassemble, and
+        # whether it understands the 32-bit extended-length first frame.
+        self.max_rx_len = max_rx_len
+        self.support_extended = support_extended
 
     # ---------- frame helpers ----------
 
@@ -125,7 +131,7 @@ class IsoTpLink(DiagLink):
         while offset < n:
             fc = self._await_flow_control(timeout)
             if fc == FS_OVERFLOW:
-                raise TransportTimeout("receiver reported overflow")
+                raise TransportOverflow("receiver reported overflow")
             # fc tuple is (block_size, stmin)
             block_size, stmin = self._fc_params
             sep = _stmin_to_seconds(stmin) if self.honor_stmin else 0.0
@@ -180,13 +186,24 @@ class IsoTpLink(DiagLink):
         raise TransportTimeout(f"unexpected PCI 0x{frame.data[0]:02X} at payload start")
 
     def _recv_multi(self, ff: CanFrame, timeout: float) -> bytes:
-        length = ((ff.data[0] & 0x0F) << 8) | ff.data[1]
-        if length == 0:  # 32-bit escape
+        hdr = ((ff.data[0] & 0x0F) << 8) | ff.data[1]
+        extended_used = (hdr == 0)
+        if extended_used:  # 32-bit escape
             length = int.from_bytes(ff.data[2:6], "big")
             data = bytearray(ff.data[6:])
         else:
+            length = hdr
             data = bytearray(ff.data[2:])
         data = data[:length]
+
+        # Receiver capacity model: refuse an oversize message, or an extended-
+        # length frame this receiver does not support, with a real flow-control
+        # overflow. The sender then sees size_rejected, not silence.
+        over_cap = self.max_rx_len is not None and length > self.max_rx_len
+        no_ext = extended_used and not self.support_extended
+        if over_cap or no_ext:
+            self.bus.send(self._mkframe(bytes([0x30 | FS_OVERFLOW, 0, 0])))
+            raise TransportOverflow(f"receive length {length} over capacity")
 
         # Send flow control: clear to send.
         fc = bytes([0x30 | FS_CONTINUE, self.rx_block_size & 0xFF, self.rx_stmin & 0xFF])

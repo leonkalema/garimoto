@@ -63,6 +63,11 @@ code, not left to the planner.
   errors, unknown-field rejection, secure defaults, and lossless round-trip. A
   profile describes ECU behaviour only; it can never grant an execution
   permission. Locked by tests/test_profile_io.py.
+- Post-quantum readiness worker (pqc_readiness, 19th worker). Tests whether the
+  0x29 diagnostic path can carry ML-DSA signature sizes over ISO-TP. A new
+  TransportOverflow, distinct from a timeout, makes size_rejected real evidence,
+  so a timeout is never read as a size limit. Per-profile table in JSON and HTML.
+  Locked by tests/test_pqc_readiness.py and tests/test_transport_safety.py.
 - Coverage floor. The planner sets order and priority but can never end a scan
   while a registered worker is unrun. Locked by tests/test_coverage_floor.py.
 - Strict planner schema. Off-schema, wrong-typed or out-of-list LLM replies are

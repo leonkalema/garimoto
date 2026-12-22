@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..transport.base import DiagLink, TransportTimeout, TransportBlocked
+from ..transport.base import DiagLink, TransportTimeout, TransportBlocked, TransportOverflow
 from .nrc import nrc_name
 
 # Service IDs
@@ -192,3 +192,31 @@ class UdsClient:
         except TransportBlocked:
             # Safety refused to send it; to a probe that is simply not reachable.
             return False, None, b""
+        except TransportOverflow:
+            # Size refusal; to a plain probe it is just not reachable.
+            return False, None, b""
+
+    def classify_send(self, payload: bytes) -> dict:
+        """Classify delivery of one payload, keeping the causes distinct.
+
+        Returns {"transport", "nrc", "resp_len"}. transport is one of:
+        delivered     the message reached the ECU and it answered. A negative
+                      response still counts as delivery; the app outcome is the nrc.
+        size_rejected the receiver refused the size with a flow-control overflow.
+        blocked       the safety gate refused to send it.
+        inconclusive  a timeout or ambiguous failure. Never a size finding.
+        local_limit   the sender could not send it. ECU capacity is unknown.
+"""
+        try:
+            resp = self._request(payload, timeout=self.timeout)
+            return {"transport": "delivered", "nrc": None, "resp_len": len(resp.data)}
+        except NegativeResponse as nr:
+            return {"transport": "delivered", "nrc": nr.nrc, "resp_len": 0}
+        except TransportOverflow:
+            return {"transport": "size_rejected", "nrc": None, "resp_len": 0}
+        except TransportBlocked:
+            return {"transport": "blocked", "nrc": None, "resp_len": 0}
+        except TransportTimeout:
+            return {"transport": "inconclusive", "nrc": None, "resp_len": 0}
+        except Exception:
+            return {"transport": "local_limit", "nrc": None, "resp_len": 0}

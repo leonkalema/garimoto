@@ -170,6 +170,7 @@ The findings then appear in the repo's Security tab. See
 | session_escalation | Discover which diagnostic sessions open |
 | security_access | Probe 0x27 for weak seed/key handling (uses the key provider) |
 | auth_probe | Detect the certificate-based Authentication service (0x29) |
+| pqc_readiness | Test whether the path can carry post-quantum signature sizes over ISO-TP |
 | did_enumeration | Read DIDs, flag secrets readable unauthenticated |
 | writable_did_discovery | Test whether DIDs write without security |
 | io_control | Force an actuator via 0x2F, flag control granted without security |
@@ -213,6 +214,15 @@ export ANTHROPIC_API_KEY=...
 # set "provider": "anthropic" in your config, then:
 garimoto scan my-ecu.json
 ```
+
+## Post-quantum readiness
+
+`pqc_readiness` tests whether an ECU's diagnostic path can carry a post-quantum
+signature size over ISO-TP. ECDSA is about 64 bytes. ML-DSA is 2400 to 4600.
+It sends 0x29 at each size, records delivered or size_rejected per profile, and
+raises a finding only when the classical baseline was delivered and a larger
+size was explicitly refused. It tests carrying capacity, not crypto. Full spec
+in [docs/PQC_READINESS.md](docs/PQC_READINESS.md).
 
 ## Safety
 
