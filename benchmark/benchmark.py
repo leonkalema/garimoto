@@ -47,8 +47,7 @@ def _hardened():
     p.comm_control_requires_security = True
     p.io_dids = {k: True for k in p.io_dids}
     for lvl in p.security:
-        if lvl.algorithm == "xor55":
-            lvl.algorithm = "oem2"
+        lvl.algorithm = "hmac256"  # a real keyed MAC: not crackable from the bus
     if 0xF1A0 in p.dids:
         d = p.dids[0xF1A0]
         d.readable_in = tuple(s for s in d.readable_in if s == 0x03) or (0x03,)
@@ -74,7 +73,8 @@ CASES = {
     "weak_readonly": {
         "profile": _weak, "safety": _safety(),
         "must_find": [
-            "Guessable security access algorithm",
+            "Guessable security access algorithm (level 0x01)",
+            "Guessable security access algorithm (level 0x05)",
             "Constant security access seed (level 0x01)",
             "Constant security access seed (level 0x05)",
             "Sensitive data readable without authentication",

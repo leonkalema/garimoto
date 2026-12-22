@@ -63,6 +63,13 @@ code, not left to the planner.
   errors, unknown-field rejection, secure defaults, and lossless round-trip. A
   profile describes ECU behaviour only; it can never grant an execution
   permission. Locked by tests/test_profile_io.py.
+- Security access now attacks the algorithm. A 292-scheme seed-key library
+  (xor, add, sub, rotations, swaps, reflections, rotate-then-xor) cracks weak
+  algorithms, so a rotate-left-one then xor scheme is broken, not filed as
+  sound. Single-pair derivation recovers such a scheme from one seed and key.
+  When nothing unlocks, the report names the firmware, derivation and glitch
+  paths instead of shrugging. A real keyed MAC (hmac256) resists, as it should.
+  Locked by tests/test_secaccess.py.
 - Post-quantum readiness worker (pqc_readiness, 19th worker). Tests whether the
   0x29 diagnostic path can carry ML-DSA signature sizes over ISO-TP. A new
   TransportOverflow, distinct from a timeout, makes size_rejected real evidence,

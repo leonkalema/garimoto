@@ -168,7 +168,7 @@ The findings then appear in the repo's Security tab. See
 | obd_probe | Check which OBD-II modes answer, for first contact |
 | service_discovery | Probe which UDS services the ECU exposes |
 | session_escalation | Discover which diagnostic sessions open |
-| security_access | Probe 0x27 for weak seed/key handling (uses the key provider) |
+| security_access | Attack 0x27: crack weak seed-key algorithms, or name the firmware/glitch path |
 | auth_probe | Detect the certificate-based Authentication service (0x29) |
 | pqc_readiness | Test whether the path can carry post-quantum signature sizes over ISO-TP |
 | did_enumeration | Read DIDs, flag secrets readable unauthenticated |

@@ -156,9 +156,14 @@ def key_for_seed(algorithm: str, seed: bytes) -> bytes | None:
     if algorithm == "add01":
         return bytes((b + 1) & 0xFF for b in seed)
     if algorithm == "oem2":
-        # Rotate each byte left by one bit, then xor 0x5A. Not a textbook-weak
-        # scheme, so only a provider that knows it can reproduce the key.
+        # Rotate each byte left by one bit, then xor 0x5A. A weak scheme: it
+        # lives in the attack library, so the tool can and should crack it.
         return bytes((((b << 1) | (b >> 7)) & 0xFF) ^ 0x5A for b in seed)
+    if algorithm == "hmac256":
+        # A real keyed MAC with a secret the attacker does not have. High
+        # entropy, no linear relation across pairs. Not derivable from the bus.
+        import hmac, hashlib
+        return hmac.new(b"garimoto-sim-ecu-secret-v1", seed, hashlib.sha256).digest()[:len(seed)]
     return None
 
 
