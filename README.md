@@ -223,7 +223,9 @@ rotate-then-xor against a fresh seed. A rotate-left-one then xor scheme is
 cracked, not filed as sound. One real seed-key pair lets it derive an arbitrary
 per-byte pad, so a custom scheme with a per-ECU secret falls too. If memory is
 readable without authentication, the worker reads the firmware, recovers the
-algorithm from a seed-key test vector and unlocks, chaining two weaknesses.
+algorithm from a seed-key test vector and unlocks, chaining two weaknesses. When
+the key space is small enough to walk inside the budget, a short key or constant
+seed, a bounded brute force finds the key outright.
 
 When nothing lands, it does not shrug. It raises a finding that names the paths
 that do reach the key: firmware reverse engineering, derivation from a captured

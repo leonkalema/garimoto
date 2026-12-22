@@ -110,3 +110,41 @@ def test_keyed_mac_resists_even_with_readable_firmware():
     assert not any("Guessable security access algorithm" in t for t in titles)
     assert not any("recovered from unauthenticated firmware read" in t for t in titles)
     assert any("resisted protocol attacks" in t for t in titles)
+
+
+def _run_budget(p, budget):
+    cfg = Config.example()
+    cfg.safety.bench_confirmed = True
+    cfg.budget.probe_timeout_sec = 0.05
+    cfg.safety.secaccess_brute_budget = budget
+    sim = SimHarness(tx_id=cfg.target.tx_id, rx_id=cfg.target.rx_id, profile=p)
+    try:
+        return [f.title for f in Agent(cfg, sim.tester_link, can_bus=sim.can_bus).run().exploration.findings]
+    finally:
+        sim.close()
+
+
+def test_brute_forces_small_key_space():
+    p = default_profile()
+    p.memory_readable_unauthenticated = False          # no firmware chain
+    p.security[0].seed = bytes([0x10, 0x10])            # 2-byte key the library misses
+    p.security[0].algorithm = "xor_secret"
+    titles = _run_budget(p, 65536)
+    assert any("found by brute force" in t for t in titles)
+
+
+def test_brute_skips_space_larger_than_budget():
+    p = default_profile()
+    p.memory_readable_unauthenticated = False
+    p.security[0].algorithm = "xor_secret"             # 4-byte seed: space 4.3 billion
+    titles = _run_budget(p, 100000)                    # budget far below the space
+    assert not any("found by brute force" in t for t in titles)
+
+
+def test_brute_disabled_by_default():
+    p = default_profile()
+    p.memory_readable_unauthenticated = False
+    p.security[0].seed = bytes([0x10, 0x10])
+    p.security[0].algorithm = "xor_secret"
+    titles = _run_budget(p, 0)                          # no budget, no brute
+    assert not any("found by brute force" in t for t in titles)

@@ -70,6 +70,10 @@ code, not left to the planner.
   When nothing unlocks, the report names the firmware, derivation and glitch
   paths instead of shrugging. A real keyed MAC (hmac256) resists, as it should.
   Locked by tests/test_secaccess.py.
+- Bounded brute force. When the key space fits the configured budget, a short key
+  or constant seed is walked outright. A space larger than the budget is not
+  attempted, and the report says so rather than implying a partial search found
+  anything. Locked by tests/test_secaccess.py.
 - Firmware-driven key recovery. When memory is readable without authentication,
   security access reads the firmware, recovers the seed-key algorithm from a
   test vector and unlocks, chaining the two weaknesses. Derivation now recovers

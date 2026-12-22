@@ -172,8 +172,66 @@ class SecurityAccess(Worker):
         if self._try_provider(ctx, level):
             return "provider"
 
+        # Last, a bounded brute force, only when the key space fits the budget.
+        if self._try_brute(ctx, level):
+            return "brute"
+
         ctx.cover("security_levels", f"0x{level:02X}", "sound")
         return "resisted"
+
+    def _try_brute(self, ctx: WorkerContext, level: int) -> bool:
+        """Exhaustive key search, but only when the space fits the budget.
+
+        A short key or a constant seed makes the key space small enough to walk.
+        A large space is not attempted, and the report says so rather than
+        pretending a partial search means anything.
+"""
+        budget = ctx.config.safety.secaccess_brute_budget
+        if budget <= 0:
+            return False
+        seed = self._fresh_seed(ctx, level)
+        if not seed:
+            return False
+        keylen = len(seed)  # ECUs usually expect a key the length of the seed
+        space = 256 ** keylen
+        if space > budget:
+            ctx.exploration.add_fact(
+                f"Brute force skipped for level 0x{level:02X}: key space {space} exceeds "
+                f"budget {budget}. A larger space needs firmware recovery or a side channel.",
+                parent=ctx.exploration.goal.id)
+            return False
+        for val in range(space):
+            key = val.to_bytes(keylen, "big")
+            ctx.safety.check(SECACCESS)
+            try:
+                resp = ctx.uds.security_access_send_key(level, key)
+            except NegativeResponse as nr:
+                if nr.nrc in (NRC_EXCEEDED_ATTEMPTS, NRC_TIME_DELAY):
+                    ctx.exploration.add_fact(
+                        f"Brute force stopped: level 0x{level:02X} locked after failed keys "
+                        f"(NRC 0x{nr.nrc:02X}).", parent=ctx.exploration.goal.id)
+                    return False
+                if nr.nrc == NRC_SEQUENCE:
+                    seed = self._fresh_seed(ctx, level)
+                    if not seed:
+                        return False
+                continue
+            except TransportTimeout:
+                continue
+            ev = ctx.evidence.add(
+                f"security access level 0x{level:02X} brute forced in a {space}-value space",
+                request=bytes([0x27, level + 1]) + key, response=resp.raw, worker=self.name)
+            ctx.finding(
+                title=f"Security access key found by brute force (level 0x{level:02X})",
+                severity="critical",
+                detail=f"The key space is only {space} values. A bounded search found key "
+                       f"{key.hex()} for seed {seed.hex()}. A short key or small space defeats "
+                       "security access without knowing the algorithm.",
+                asset_keys=[f"seclevel:0x{level:02X}"], evidence_ids=[ev.id],
+                r155_class=r155_for(self.name), cwe="CWE-307")
+            ctx.cover("security_levels", f"0x{level:02X}", "weak")
+            return True
+        return False
 
     def _try_firmware_recovery(self, ctx: WorkerContext, level: int) -> bool:
         """Read firmware without auth, recover the seed-key algorithm, unlock.
