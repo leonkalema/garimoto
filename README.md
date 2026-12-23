@@ -262,8 +262,10 @@ bench ECU or the virtual ECU, never a live vehicle.
 
 Every run writes to the output directory:
 
-- `report.json` machine-readable findings, assets and evidence
-- `report.html` the readable report, severity by damage and reachability
+- `report.json` machine-readable findings, assets, evidence and an audit block
+- `report.html` an interactive viewer: search, filter, severity chart, an
+  Integrity panel for the audit chain, CSV and PDF export. It also opens any
+  other GariMoto report dropped onto it. Shareable copy is redacted
 - `replay.json` every payload sent and received, to reproduce any finding
 - `audit.json` a hash-chained log of decisions and approvals
 
@@ -332,7 +334,7 @@ garimoto/
   knowledge/   R155 threat mapping, weak-pattern library
   safety/      the interlock gate
   evidence/    SHA-256 evidence store, hash-chained audit log
-  report/      JSON and HTML report generator
+  report/      JSON report, the HTML viewer (viewer.html) and SARIF
 tests/         full suite, runs against the virtual ECU
 examples/      demo script and config files
 ```

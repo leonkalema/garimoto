@@ -104,5 +104,13 @@ code, not left to the planner.
 - Repeatable virtual-ECU benchmark (benchmark/) scoring factual consistency,
   decision accuracy, safety enforcement and coverage across many runs, with a
   pass/fail exit code. Locked by tests/test_benchmark.py.
+- Interactive HTML report. report.html is now a single-file viewer: search,
+  filter, sort, a severity chart, CSV and PDF export, and a drop zone that opens
+  any other GariMoto report.json or report.html. It carries an Integrity panel
+  showing the hash-chained audit: entry count, whether the chain is unbroken,
+  the evidence re-hash, and one line that integrity is chain of custody, not
+  proof of exploitability. The shareable HTML is redacted (evidence ids only,
+  captured seed/key pairs masked); report.json keeps the full record for replay
+  and gains an audit block. Locked by tests/test_report.py.
 
 Validation is against the virtual ECU only. Hardware validation is pending.

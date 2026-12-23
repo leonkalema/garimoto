@@ -36,6 +36,9 @@ garimoto = "garimoto.cli:main"
 [tool.setuptools.packages.find]
 include = ["garimoto*"]
 
+[tool.setuptools.package-data]
+"garimoto.report" = ["*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

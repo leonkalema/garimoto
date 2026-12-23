@@ -40,7 +40,7 @@ def test_html_contains_findings(tmp_path: Path):
     result = _run()
     paths = write_reports(result, tmp_path)
     html = Path(paths["html"]).read_text()
-    assert "GARIMOTO" in html
+    assert "GariMoto" in html
     assert "Guessable security access" in html
 
 

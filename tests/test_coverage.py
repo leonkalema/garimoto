@@ -65,5 +65,5 @@ def test_report_has_coverage(tmp_path: Path):
     assert "coverage" in data
     assert "matrix" in data["coverage"]
     html = Path(paths["html"]).read_text()
-    assert "Coverage" in html
+    assert "Test coverage" in html
     assert "security_levels" in html
